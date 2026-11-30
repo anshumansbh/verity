@@ -31,7 +31,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 ```
 
-### M2 — Identity, credentials, audit
+### M2 — Identity, credentials, audit (implemented: migration 0002)
 
 ```sql
 CREATE TABLE users (
@@ -47,24 +47,20 @@ CREATE TABLE users (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE TABLE auth_sessions (
-  id uuid PRIMARY KEY,
-  user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-  token_hash bytea UNIQUE NOT NULL,
-  user_agent text, ip inet,
-  expires_at timestamptz NOT NULL, revoked_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE api_tokens (
+-- Persistent device sessions (ADR-0021): tokens never expire, only revocation ends them.
+CREATE TABLE devices (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   name text NOT NULL,
-  token_hash bytea UNIQUE NOT NULL,
-  scopes text[] NOT NULL,
-  last_used_at timestamptz, expires_at timestamptz, revoked_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
+  kind text NOT NULL CHECK (kind IN ('android','cli','script')),
+  token_hash bytea UNIQUE NOT NULL,          -- SHA-256 of the vrt_ token
+  token_prefix text NOT NULL,                -- first chars, for display
+  user_agent text, last_ip inet, last_used_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  revoked_at timestamptz
 );
+-- users also has failed_login_count / last_failed_login_at (login throttling) and a
+-- unique index on role (single owner). Push tokens are added to devices in M10.
 
 -- Envelope encryption: ciphertext under a per-record DEK; DEK wrapped by the KEK
 -- (KEK never stored in the DB). See security-model.md §4.
@@ -273,16 +269,7 @@ CREATE TABLE skill_records (
 );
 CREATE INDEX ON skill_records USING gin (data jsonb_path_ops);
 
-CREATE TABLE devices (                       -- Android/CLI clients, push tokens
-  id uuid PRIMARY KEY,
-  user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-  kind text NOT NULL CHECK (kind IN ('android','cli')),
-  name text NOT NULL,
-  api_token_id uuid REFERENCES api_tokens ON DELETE CASCADE,
-  push_token_enc bytea,                     -- FCM token, encrypted
-  last_seen_at timestamptz,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
+-- devices: created in M2; M10 adds push_token_enc for FCM.
 
 CREATE TABLE skill_installations (
   skill_id text PRIMARY KEY,

@@ -9,7 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.32",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
-    "sqlalchemy[asyncio]>=2.0.36",
+    "sqlalchemy[asyncio]>=2.0.36,<2.1",  # <2.1 until OTel instrumentation supports 2.1
     "psycopg[binary]>=3.2",
     "alembic>=1.14",
     "structlog>=24.4",
@@ -18,10 +18,13 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http>=1.28",
     "opentelemetry-instrumentation-fastapi>=0.49b0",
     "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
+    "argon2-cffi>=23.1",
+    "cryptography>=43",
 ]
 
 [project.scripts]
 verity-api = "verity.app.main:run"
+verity-admin = "verity.admin.cli:run"
 
 [dependency-groups]
 dev = [
@@ -85,3 +88,4 @@ addopts = "--strict-markers"
 [tool.coverage.run]
 source = ["verity"]
 branch = true
+concurrency = ["greenlet", "thread"]  # SQLAlchemy async runs ORM code in greenlets

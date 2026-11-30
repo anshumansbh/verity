@@ -19,6 +19,10 @@ class VerityError(Exception):
         self.detail = detail
         self.extra = extra
 
+    def headers(self) -> dict[str, str]:
+        """HTTP headers the API edge should add to the error response."""
+        return {}
+
 
 class ConfigurationError(VerityError):
     code = "configuration_error"
@@ -42,3 +46,37 @@ class DependencyUnavailableError(VerityError):
     code = "dependency_unavailable"
     status = 503
     title = "Dependency unavailable"
+
+
+class AuthenticationError(VerityError):
+    code = "unauthenticated"
+    status = 401
+    title = "Authentication required"
+
+    def headers(self) -> dict[str, str]:
+        return {"WWW-Authenticate": "Bearer"}
+
+
+class PermissionDeniedError(VerityError):
+    code = "permission_denied"
+    status = 403
+    title = "Permission denied"
+
+
+class ConflictError(VerityError):
+    code = "conflict"
+    status = 409
+    title = "Conflict"
+
+
+class RateLimitedError(VerityError):
+    code = "rate_limited"
+    status = 429
+    title = "Too many requests"
+
+    def __init__(self, detail: str, *, retry_after_s: int) -> None:
+        super().__init__(detail, retry_after_s=retry_after_s)
+        self.retry_after_s = retry_after_s
+
+    def headers(self) -> dict[str, str]:
+        return {"Retry-After": str(self.retry_after_s)}

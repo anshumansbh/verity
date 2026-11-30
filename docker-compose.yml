@@ -43,9 +43,11 @@ services:
     image: verity:local
     command: ["alembic", "upgrade", "head"]
     environment: *verity-env
-    secrets:
+    secrets: &verity-secrets
       - source: database_url
         target: VERITY_DATABASE__URL
+      - source: vault_key
+        target: VERITY_VAULT__KEY
     depends_on:
       postgres: {condition: service_healthy}
     restart: "no"
@@ -59,9 +61,7 @@ services:
       VERITY_SERVER__HOST: 0.0.0.0
       # Only Caddy (same private network) and the host's loopback can reach the API.
       VERITY_SERVER__FORWARDED_ALLOW_IPS: "*"
-    secrets:
-      - source: database_url
-        target: VERITY_DATABASE__URL
+    secrets: *verity-secrets
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -89,6 +89,8 @@ secrets:
     file: ./secrets/postgres_password
   database_url:
     file: ./secrets/database_url
+  vault_key:
+    file: ./secrets/vault_key
 
 volumes:
   pgdata:

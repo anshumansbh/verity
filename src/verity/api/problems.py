@@ -36,9 +36,11 @@ async def _verity_error(request: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, VerityError)
     if exc.status >= 500:
         log.error("request.failed", code=exc.code, detail=exc.detail)
-    return problem(
+    response = problem(
         request, status=exc.status, code=exc.code, title=exc.title, detail=exc.detail, **exc.extra
     )
+    response.headers.update(exc.headers())
+    return response
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:

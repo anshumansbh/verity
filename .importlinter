@@ -7,9 +7,11 @@ include_external_packages = True
 name = Platform layering (higher layers may import lower ones, never the reverse)
 type = layers
 layers =
-    verity.app
+    verity.app | verity.admin
     verity.api
     verity.container
+    verity.identity | verity.credentials
+    verity.audit | verity.events
     verity.db | verity.observability
     verity.config
     verity.kernel
@@ -30,6 +32,10 @@ forbidden_modules =
 name = Only the API and app layers know about HTTP frameworks
 type = forbidden
 source_modules =
+    verity.identity
+    verity.credentials
+    verity.audit
+    verity.events
     verity.db
     verity.config
     verity.kernel

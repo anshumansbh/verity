@@ -8,14 +8,11 @@ import pytest
 from alembic import command
 
 from tests.conftest import make_settings
+from tests.integration.conftest import plain as _plain
 from verity.app.main import create_app
 from verity.db import alembic_config, script_heads
 
 pytestmark = pytest.mark.integration
-
-
-def _plain(url: str) -> str:
-    return url.replace("postgresql+psycopg://", "postgresql://")
 
 
 def _extensions(url: str) -> set[str]:
@@ -99,3 +96,24 @@ async def test_unit_of_work_commits_and_rolls_back(database_url: str) -> None:
         async with db.transaction() as session:
             await session.execute(text("DROP TABLE IF EXISTS uow_probe"))
         await db.dispose()
+
+
+def test_orm_models_match_migrated_schema(template_url: str) -> None:
+    """Drift guard: hand-written migrations and ORM models must describe the same schema."""
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+    from sqlalchemy import create_engine
+
+    import verity.audit.models
+    import verity.credentials.models
+    import verity.events.models
+    import verity.identity.models  # noqa: F401 - registers tables on Base.metadata
+    from verity.db import Base
+
+    engine = create_engine(template_url)
+    try:
+        with engine.connect() as conn:
+            diff = compare_metadata(MigrationContext.configure(conn), Base.metadata)
+    finally:
+        engine.dispose()
+    assert diff == [], diff

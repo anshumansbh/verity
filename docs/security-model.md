@@ -46,15 +46,17 @@ the model.**
 
 ## 3. Authentication
 
-- Local accounts: argon2id password hashes; first-run setup creates the owner, then
-  the setup endpoint is disabled.
-- Web UI: `HttpOnly`, `Secure`, `SameSite=Lax` session cookie + CSRF token; sessions
-  stored hashed server-side and revocable.
-- Programmatic clients: scoped API tokens (random 256-bit, shown once, stored as hash).
-- Login rate limiting and lockout backoff (Redis counters).
-- Devices (CLI, Android) authenticate with per-device API tokens obtained by pairing
-  (short-lived code from an existing session); each device can be revoked. Android
-  stores its token in the Android Keystore.
+- One owner account, created on the server with `verity-admin create-owner` (no HTTP
+  setup endpoint, so a fresh deployment can't be claimed remotely). argon2id hashes.
+- Clients (Android, CLI, scripts) log in once and receive a **persistent device token**
+  (`vrt_` + 256 random bits, SHA-256 at rest, never expires, revocable) — ADR-0021.
+  No browser sessions or cookies.
+- Login throttling: after 5 consecutive failures each attempt waits 2^(n-5) s (max
+  15 min), enforced in PostgreSQL before the password is checked; existing device tokens
+  are unaffected. Unknown emails take the same time as wrong passwords.
+- Lost device: `verity-admin revoke-device <id>` (or `--all`) on the server, or
+  `DELETE /v1/devices/{id}` from another device. Android stores its token with the
+  Android Keystore.
 - Deployment is an internet-facing VPS (ADR-0017): only Caddy (TLS) is exposed;
   Postgres, Redis and app ports are bound to the internal Docker network. Optional
   further restriction via Tailscale/WireGuard. Login and pairing endpoints are rate

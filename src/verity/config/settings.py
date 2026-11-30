@@ -8,6 +8,8 @@ Secrets (database password, future KEK) must come from the environment or secret
 never from the TOML file checked into a deployment repository.
 """
 
+import base64
+import binascii
 import os
 from enum import StrEnum
 from pathlib import Path
@@ -122,6 +124,66 @@ class SecretFilesSource(PydanticBaseSettingsSource):
         return values
 
 
+def _decode_key(encoded: str, label: str) -> bytes:
+    try:
+        raw = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+    except (binascii.Error, ValueError) as exc:
+        raise ValueError(f"{label} is not valid base64") from exc
+    if len(raw) != 32:
+        raise ValueError(
+            f"{label} must decode to 32 bytes (generate with: verity-admin generate-kek)"
+        )
+    return raw
+
+
+class AuthSettings(_Section):
+    login_free_attempts: int = Field(default=5, ge=1, le=100)
+    login_max_delay_s: int = Field(default=900, ge=1, le=86_400)
+    min_password_length: int = Field(default=12, ge=8, le=256)
+
+
+class VaultSettings(_Section):
+    """Key-encryption keys for the credential vault (ADR-0009). Never put these in TOML."""
+
+    key: SecretStr = Field(description="Active KEK, base64url-encoded 32 bytes")
+    key_id: str = Field(default="k1", pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    previous_keys: SecretStr | None = Field(
+        default=None, description="Retired KEKs still needed for decryption: 'id:key,id:key'"
+    )
+
+    @field_validator("key")
+    @classmethod
+    def _valid_key(cls, value: SecretStr) -> SecretStr:
+        _decode_key(value.get_secret_value(), "vault.key")
+        return value
+
+    @field_validator("previous_keys")
+    @classmethod
+    def _valid_previous(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None:
+            for item in filter(None, value.get_secret_value().split(",")):
+                key_id, sep, encoded = item.strip().partition(":")
+                if not sep or not key_id:
+                    raise ValueError("vault.previous_keys entries must look like 'id:key'")
+                _decode_key(encoded, f"vault.previous_keys[{key_id}]")
+        return value
+
+    def keyring(self) -> tuple[str, dict[str, bytes]]:
+        """(active key id, {key id: key bytes}) including retired keys."""
+        keys = {self.key_id: _decode_key(self.key.get_secret_value(), "vault.key")}
+        if self.previous_keys is not None:
+            for item in filter(None, self.previous_keys.get_secret_value().split(",")):
+                key_id, _, encoded = item.strip().partition(":")
+                keys.setdefault(key_id, _decode_key(encoded, key_id))
+        return self.key_id, keys
+
+
+class EventSettings(_Section):
+    relay_enabled: bool = True
+    relay_interval_s: float = Field(default=2.0, gt=0, le=60)
+    relay_batch_size: int = Field(default=100, ge=1, le=1000)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="VERITY_",
@@ -135,6 +197,9 @@ class Settings(BaseSettings):
     server: ServerSettings = ServerSettings()
     logging: LoggingSettings = LoggingSettings()
     telemetry: TelemetrySettings = TelemetrySettings()
+    auth: AuthSettings = AuthSettings()
+    vault: VaultSettings
+    events: EventSettings = EventSettings()
 
     @classmethod
     def settings_customise_sources(

@@ -13,6 +13,7 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 - `uv run alembic revision -m "…"` / `uv run alembic upgrade head` — migrations
   (env lives in `src/verity/db/migrations`; DB URL from `VERITY_DATABASE__URL`)
 - `scripts/init-secrets.sh && docker compose up -d --build` — local stack on 127.0.0.1:8000
+- `docker compose exec api verity-admin --help` — owner account, devices, audit-verify, KEK rotation
 
 ## Rules
 
@@ -31,4 +32,5 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 
 ## Current state
 
-Milestone 1 (Foundation) — see `docs/roadmap.md` for what comes next.
+M1 (foundation) and M2 (identity, vault, audit, events) done — see `docs/roadmap.md`.
+Auth: every `/v1` route needs a device token except `/v1/auth/login` (`verity.api.v1.PUBLIC_PATHS`).

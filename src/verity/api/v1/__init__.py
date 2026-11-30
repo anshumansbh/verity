@@ -1,10 +1,20 @@
-"""Version 1 of the public API."""
+"""Version 1 of the public API. Everything except login requires a device token."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
-from verity.api.v1 import meta
+from verity.api.auth import current_principal
+from verity.api.v1 import auth, devices, me, meta
+
+PUBLIC_PATHS = frozenset({"/v1/auth/login"})
 
 router = APIRouter(prefix="/v1")
-router.include_router(meta.router)
+router.include_router(auth.public_router)
 
-__all__ = ["router"]
+_protected = APIRouter(dependencies=[Depends(current_principal)])
+_protected.include_router(auth.router)
+_protected.include_router(me.router)
+_protected.include_router(devices.router)
+_protected.include_router(meta.router)
+router.include_router(_protected)
+
+__all__ = ["PUBLIC_PATHS", "router"]

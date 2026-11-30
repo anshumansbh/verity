@@ -14,8 +14,8 @@ Status: **Draft for review**
 - Pagination: cursor-based (`?limit=50&cursor=…` → `{items, next_cursor}`).
 - Idempotency: `Idempotency-Key` header accepted on all `POST`s; replays return the
   original response for 24 h.
-- Auth: `Authorization: Bearer <api token>` or session cookie (web UI, with CSRF token
-  for unsafe methods). Each route declares a required API scope.
+- Auth: `Authorization: Bearer <device token>` on every `/v1` route except login
+  (ADR-0021). No cookie sessions.
 - Timestamps RFC 3339 UTC; IDs are UUID strings.
 
 ## 2. Endpoints
@@ -39,14 +39,15 @@ Status: **Draft for review**
 
 | Method | Path | Description |
 |---|---|---|
-| POST | `/v1/auth/setup` | First-run owner creation; disabled once an owner exists. |
-| POST | `/v1/auth/login` · `/v1/auth/logout` | Session cookie auth. |
+| POST | `/v1/auth/login` | `{email, password, device_name, device_kind}` → `201 {token, device, user}`. Token shown once, never expires (ADR-0021). Public. |
+| POST | `/v1/auth/logout` | Revoke the calling device. |
 | GET | `/v1/me` | Current user. |
-| GET/POST/DELETE | `/v1/api-tokens[/{id}]` | Manage API tokens (secret shown once). |
-| POST | `/v1/devices/pairing-codes` | Create a short-lived pairing code (shown in CLI/QR). |
-| POST | `/v1/devices/pair` | Android/CLI exchanges code → device + scoped API token. |
-| GET/DELETE | `/v1/devices[/{id}]` | List / revoke devices. |
-| PUT | `/v1/devices/{id}/push-token` | Register FCM token. |
+| GET / DELETE | `/v1/devices` · `/v1/devices/{id}` | List devices (`current` flag) / revoke one. |
+| PUT | `/v1/devices/{id}/push-token` | Register FCM token (M10). |
+
+The owner account is created on the server (`verity-admin create-owner`); there is no
+HTTP setup endpoint. Errors: 401 `unauthenticated` (with `WWW-Authenticate: Bearer`),
+429 `rate_limited` (with `Retry-After`) after repeated failed logins.
 
 ### Conversations and runs (M4–M5)
 

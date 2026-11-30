@@ -1,6 +1,6 @@
-"""Structured logging and tracing."""
+"""Structured logging. Tracing setup lives in ``verity.observability.tracing`` (it depends
+on FastAPI instrumentation and is imported only by the composition root)."""
 
 from verity.observability.logging import configure_logging, get_logger
-from verity.observability.tracing import Telemetry, setup_telemetry
 
-__all__ = ["Telemetry", "configure_logging", "get_logger", "setup_telemetry"]
+__all__ = ["configure_logging", "get_logger"]

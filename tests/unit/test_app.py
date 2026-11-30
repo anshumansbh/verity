@@ -45,11 +45,33 @@ async def test_ready_reports_failing_database(client: httpx.AsyncClient) -> None
     assert response.headers["cache-control"] == "no-store"
 
 
-async def test_meta(client: httpx.AsyncClient) -> None:
-    body = (await client.get("/v1/meta")).json()
-    assert body["name"] == "verity"
-    assert body["api_version"] == "v1"
-    assert body["environment"] == "test"
+async def test_v1_requires_a_token(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/meta")
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+    assert response.json()["code"] == "unauthenticated"
+
+
+async def test_malformed_token_rejected_without_database(client: httpx.AsyncClient) -> None:
+    response = await client.get("/v1/me", headers={"Authorization": "Bearer not-a-token"})
+    assert response.status_code == 401
+
+
+async def test_every_v1_route_except_login_requires_auth(client: httpx.AsyncClient) -> None:
+    from verity.api.v1 import PUBLIC_PATHS
+
+    paths = (await client.get("/openapi.json")).json()["paths"]
+    checked = 0
+    for path, operations in paths.items():
+        if not path.startswith("/v1") or path in PUBLIC_PATHS:
+            continue
+        concrete = path.replace("{device_id}", "01900000-0000-7000-8000-000000000000")
+        for method in operations:
+            response = await client.request(method.upper(), concrete)
+            assert response.status_code == 401, f"{method.upper()} {path} is not protected"
+            checked += 1
+    assert checked >= 5
+    assert "/v1/auth/login" in paths
 
 
 async def test_unknown_route_is_problem_json(client: httpx.AsyncClient) -> None:

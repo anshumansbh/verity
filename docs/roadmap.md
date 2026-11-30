@@ -56,11 +56,14 @@ non-root). CI (criterion 3 "in CI") runs once the repository is on GitHub.
 Deviations: migrations live in `src/verity/db/migrations`; Docker secrets are one file per
 setting named like the env variable; `/health/ready` reports status only in production.
 
-## M2 — Identity, credential vault, audit
-Owner setup, sessions, API tokens, device pairing (CLI / Android get a scoped token); `CredentialVault` with envelope encryption and KEK
-rotation command; hash-chained audit log; outbox + in-process event bus.
-**Exit:** secrets round-trip encrypted; audit chain verification command; auth on all
-`/v1` routes.
+## M2 — Identity, credential vault, audit  ✅ completed 2026-12-01
+Owner account (server-side CLI), device login with persistent tokens (ADR-0021),
+`CredentialVault` with envelope encryption and KEK rotation, hash-chained append-only
+audit log, outbox + event bus, `verity-admin`. Design and acceptance criteria:
+[milestones/m2-identity-vault-audit.md](milestones/m2-identity-vault-audit.md).
+**Result:** all eight acceptance criteria verified (68 tests, 88% coverage; end-to-end on
+the Compose stack). Changes from plan: no browser sessions or pairing codes (ADR-0021);
+login throttling is per-account in PostgreSQL rather than Redis.
 
 ## M3 — Model gateway
 Canonical message format; **Anthropic adapter** (streaming, tool use, structured

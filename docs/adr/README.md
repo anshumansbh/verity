@@ -22,5 +22,6 @@
 | [0018](0018-skill-owned-relational-schema.md) | Skills may own a PostgreSQL schema | Accepted |
 | [0019](0019-skill-actions-as-tools.md) | Skill actions registered as tools | Proposed |
 | [0020](0020-web-fetch-tool.md) | Platform web fetch tool with compliance and SSRF controls | Proposed |
+| [0021](0021-persistent-device-sessions.md) | Persistent device sessions; no browser sessions | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

@@ -1,5 +1,7 @@
 """FastAPI application factory and server entry point."""
 
+import asyncio
+import contextlib
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -27,9 +29,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         log.info("app.started", version=__version__, environment=settings.environment.value)
+        stop = asyncio.Event()
+        relay_task = (
+            asyncio.create_task(container.relay.run(stop, settings.events.relay_interval_s))
+            if settings.events.relay_enabled
+            else None
+        )
         try:
             yield
         finally:
+            stop.set()
+            if relay_task is not None:
+                with contextlib.suppress(asyncio.CancelledError):
+                    await relay_task
             await container.aclose()
             log.info("app.stopped")
 
