@@ -3,8 +3,10 @@
 from verity.config.settings import (
     AuthSettings,
     DatabaseSettings,
+    EmbeddingSettings,
     Environment,
     EventSettings,
+    LlmSettings,
     LoggingSettings,
     ServerSettings,
     Settings,
@@ -16,8 +18,10 @@ from verity.config.settings import (
 __all__ = [
     "AuthSettings",
     "DatabaseSettings",
+    "EmbeddingSettings",
     "Environment",
     "EventSettings",
+    "LlmSettings",
     "LoggingSettings",
     "ServerSettings",
     "Settings",

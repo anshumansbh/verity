@@ -66,6 +66,7 @@ services:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
     ports: ["127.0.0.1:8000:8000"]  # loopback only; public traffic goes through Caddy
+    volumes: [models:/var/lib/verity/models]  # local embedding model, downloaded on first use
     networks: [internal]
 
   caddy:
@@ -94,6 +95,7 @@ secrets:
 
 volumes:
   pgdata:
+  models:
   caddy_data:
   caddy_config:
 

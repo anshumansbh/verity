@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends
 
 from verity.api.auth import current_principal
-from verity.api.v1 import auth, devices, me, meta
+from verity.api.v1 import auth, devices, me, meta, models, usage
 
 PUBLIC_PATHS = frozenset({"/v1/auth/login"})
 
@@ -15,6 +15,8 @@ _protected.include_router(auth.router)
 _protected.include_router(me.router)
 _protected.include_router(devices.router)
 _protected.include_router(meta.router)
+_protected.include_router(usage.router)
+_protected.include_router(models.router)
 router.include_router(_protected)
 
 __all__ = ["PUBLIC_PATHS", "router"]

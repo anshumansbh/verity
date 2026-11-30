@@ -20,6 +20,8 @@ dependencies = [
     "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
     "argon2-cffi>=23.1",
     "cryptography>=43",
+    "anthropic>=1.0",
+    "fastembed>=0.5",
 ]
 
 [project.scripts]
@@ -73,7 +75,7 @@ packages = ["verity"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["testcontainers.*"]
+module = ["testcontainers.*", "fastembed.*", "onnxruntime.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
@@ -82,7 +84,10 @@ testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
-markers = ["integration: needs Docker (PostgreSQL via testcontainers)"]
+markers = [
+    "integration: needs Docker (PostgreSQL via testcontainers)",
+    "live: calls the real Anthropic API; needs ANTHROPIC_API_KEY (costs money)",
+]
 addopts = "--strict-markers"
 
 [tool.coverage.run]

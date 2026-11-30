@@ -11,6 +11,7 @@ never from the TOML file checked into a deployment repository.
 import base64
 import binascii
 import os
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal
@@ -23,6 +24,7 @@ from pydantic import (
     SecretStr,
     ValidationError,
     field_validator,
+    model_validator,
 )
 from pydantic.fields import FieldInfo
 from pydantic_settings import (
@@ -184,6 +186,52 @@ class EventSettings(_Section):
     relay_batch_size: int = Field(default=100, ge=1, le=1000)
 
 
+DEFAULT_MODEL_PROFILES: dict[str, list[str]] = {
+    # Ordered preference lists; later entries are fallbacks on overload/outage (ADR-0015).
+    "fast": ["claude-haiku-5-5", "claude-sonnet-5-5"],
+    "balanced": ["claude-sonnet-5-5", "claude-haiku-5-5"],
+    "deep": ["claude-opus-5-5", "claude-sonnet-5-5"],
+}
+
+
+class EmbeddingSettings(_Section):
+    enabled: bool = True
+    model: str = Field(default="BAAI/bge-small-en-v1.5", description="fastembed model name")
+    cache_dir: Path = Field(default=Path("data/models"), description="Downloaded model files")
+    threads: int = Field(default=2, ge=1, le=32, description="ONNX Runtime CPU threads")
+    batch_size: int = Field(default=32, ge=1, le=512)
+
+
+class LlmSettings(_Section):
+    """Model gateway (ADR-0005, ADR-0015). The API key lives in the credential vault:
+    ``verity-admin set-api-key anthropic``."""
+
+    profiles: dict[str, list[str]] = Field(default_factory=lambda: dict(DEFAULT_MODEL_PROFILES))
+    default_profile: str = "fast"
+    default_max_tokens: int = Field(default=4096, ge=1, le=128_000)
+    daily_cost_limit_usd: Decimal = Field(
+        default=Decimal("1.00"),
+        ge=0,
+        description="Model calls are refused once today's (UTC) spend reaches this",
+    )
+    request_timeout_s: float = Field(default=120.0, gt=0, le=1800)
+    max_retries: int = Field(
+        default=2, ge=0, le=10, description="SDK retries per model before falling back"
+    )
+    breaker_failures: int = Field(default=3, ge=1, le=100)
+    breaker_cooldown_s: float = Field(default=60.0, gt=0, le=3600)
+    anthropic_base_url: str | None = Field(default=None, description="Only for tests/proxies")
+    embedding: EmbeddingSettings = EmbeddingSettings()
+
+    @model_validator(mode="after")
+    def _profiles_valid(self) -> "LlmSettings":
+        if not self.profiles or any(not models for models in self.profiles.values()):
+            raise ValueError("llm.profiles must map each profile to at least one model")
+        if self.default_profile not in self.profiles:
+            raise ValueError(f"llm.default_profile {self.default_profile!r} is not a profile")
+        return self
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="VERITY_",
@@ -200,6 +248,7 @@ class Settings(BaseSettings):
     auth: AuthSettings = AuthSettings()
     vault: VaultSettings
     events: EventSettings = EventSettings()
+    llm: LlmSettings = LlmSettings()
 
     @classmethod
     def settings_customise_sources(

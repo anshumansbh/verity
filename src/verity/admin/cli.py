@@ -12,9 +12,10 @@ from typing import TextIO
 from uuid import UUID
 
 from verity.config import load_settings
-from verity.container import Container
+from verity.container import ANTHROPIC_KEY_REF, Container
 from verity.credentials import generate_key
 from verity.kernel.errors import ConfigurationError, VerityError
+from verity.llm import ChatRequest, Message
 
 ADMIN_ACTOR = "admin-cli"
 
@@ -82,6 +83,61 @@ async def _run(args: argparse.Namespace, stdin: TextIO, out: TextIO) -> int:
                     file=out,
                 )
                 return 3
+        elif args.command == "set-api-key":
+            key = (
+                stdin.readline().strip()
+                if args.key_stdin
+                else getpass.getpass("Anthropic API key: ").strip()
+            )
+            if not key.startswith("sk-ant-"):
+                raise VerityError("That doesn't look like an Anthropic API key (sk-ant-…).")
+            owner_ref, kind = ANTHROPIC_KEY_REF
+            async with container.db.transaction() as session:
+                await container.vault.store(
+                    session,
+                    owner_ref=owner_ref,
+                    kind=kind,
+                    secret=key.encode(),
+                    actor=ADMIN_ACTOR,
+                )
+            print("Stored the Anthropic API key in the credential vault.", file=out)
+            print("Restart the api service so running processes pick it up.", file=out)
+        elif args.command == "llm-ping":
+            response = await container.llm.chat(
+                ChatRequest(
+                    messages=(Message.user("Reply with the single word: pong"),),
+                    max_tokens=200,
+                    effort="low",
+                    cache=False,
+                ),
+                purpose="admin.ping",
+                profile=args.profile,
+            )
+            print(
+                f"{response.model}: {response.text.strip()!r}  "
+                f"tokens in/out={response.usage.prompt_tokens}/{response.usage.output_tokens}  "
+                f"cost=${response.cost_usd}  {response.latency_ms} ms"
+                + (
+                    f"  (fell back from {', '.join(response.fallback_from)})"
+                    if response.fallback_from
+                    else ""
+                ),
+                file=out,
+            )
+        elif args.command == "usage":
+            summary = await container.llm.usage_summary(days=args.days)
+            print(
+                f"Since {summary.since}: ${summary.total_cost_usd:.4f}   today: "
+                f"${summary.today_cost_usd:.4f} of ${summary.daily_limit_usd:.2f} daily limit",
+                file=out,
+            )
+            for line in summary.lines:
+                print(
+                    f"{line.day}  {line.model:<20} {line.purpose:<24} calls={line.calls:<4} "
+                    f"err={line.errors:<3} in={line.input_tokens:<8} out={line.output_tokens:<7} "
+                    f"${line.cost_usd:.4f}",
+                    file=out,
+                )
         elif args.command == "rotate-kek":
             async with container.db.transaction() as session:
                 count = await container.vault.rotate_kek(session, actor=ADMIN_ACTOR)
@@ -116,6 +172,16 @@ def build_parser() -> argparse.ArgumentParser:
     group.add_argument("--all", action="store_true")
 
     sub.add_parser("audit-verify", help="Verify the audit log hash chain")
+
+    p = sub.add_parser("set-api-key", help="Store a model provider API key in the vault")
+    p.add_argument("provider", choices=["anthropic"])
+    p.add_argument("--key-stdin", action="store_true", help="Read the key from stdin")
+
+    p = sub.add_parser("llm-ping", help="Send a tiny test request through the model gateway")
+    p.add_argument("--profile", default=None)
+
+    p = sub.add_parser("usage", help="Model usage and estimated cost")
+    p.add_argument("--days", type=int, default=7)
     sub.add_parser("generate-kek", help="Print a new vault key (no database access)")
     sub.add_parser("rotate-kek", help="Re-wrap stored credentials under the active vault key")
     return parser

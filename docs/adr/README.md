@@ -6,7 +6,7 @@
 | [0002](0002-modular-monolith-with-enforced-boundaries.md) | Modular monolith with enforced boundaries | Proposed |
 | [0003](0003-skill-tool-capability-integration-layering.md) | Skill → Tool → Capability → Integration layering and public SDK | Proposed |
 | [0004](0004-plugin-trust-model.md) | Plugin trust model | Proposed |
-| [0005](0005-model-gateway-with-thin-adapters.md) | Own model gateway with thin adapters | Proposed |
+| [0005](0005-model-gateway-with-thin-adapters.md) | Own model gateway with thin adapters | Accepted |
 | [0006](0006-unified-run-step-execution-model.md) | One execution engine over a unified run/step model | Proposed |
 | [0007](0007-background-execution.md) | Background execution on a PostgreSQL queue (Procrastinate) | Accepted |
 | [0008](0008-postgresql-pgvector-and-embedding-spaces.md) | PostgreSQL + pgvector with embedding spaces | Proposed |

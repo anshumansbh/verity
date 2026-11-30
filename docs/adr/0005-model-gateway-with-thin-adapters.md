@@ -1,6 +1,6 @@
 # ADR-0005: Own model gateway with thin provider adapters
 
-- Status: Proposed
+- Status: Accepted (implemented in M3, 2026-12-01)
 - Date: 2026-12-01
 
 ## Context

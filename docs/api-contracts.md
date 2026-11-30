@@ -122,10 +122,11 @@ run.cancelled      {}
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/v1/models` | Catalogue with capabilities, availability, circuit state. |
-| GET/PUT | `/v1/models/routing` | Preference lists per requirement profile. |
-| PUT | `/v1/models/providers/{provider}/credentials` | Store provider API key in the vault (write-only). |
-| GET | `/v1/usage?group_by=day,model` | Token and cost reporting. |
+| GET | `/v1/models` | Catalog (limits, prices), routing profiles, circuit state, embedding model, daily limit. |
+| GET | `/v1/usage?days=30` | Calls, tokens and estimated cost per UTC day × model × purpose; today's spend vs. limit. |
+
+Routing profiles are server configuration (`llm.profiles`) and the provider key is set
+with `verity-admin set-api-key anthropic`; neither is writable over HTTP (M3 note).
 
 ### Memory and knowledge (M9)
 

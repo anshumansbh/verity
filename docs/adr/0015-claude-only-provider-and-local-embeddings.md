@@ -35,3 +35,24 @@ text-to-speech API, yet memory/knowledge retrieval and intent routing need embed
 An Anthropic outage disables model-driven features; non-model features (history,
 tasks, approvals, memory browsing) remain available. Local embeddings cost no money
 but use ~0.5–1 GB RAM and some CPU during indexing.
+
+## Amendment: embedding model (M3, 2026-12-01)
+
+Chosen: **`BAAI/bge-small-en-v1.5`** (384 dims, ~67 MB quantised ONNX, ~200 MB RSS when
+loaded). `scripts/embedding_check.py` compared four candidates on two small hand-labelled
+tasks (job-snippet relevance against an Android Automotive profile; question → stored
+fact):
+
+| Model | Job AUC | Precision@8 | Memory top-1 | Score margin | RSS growth |
+|---|---|---|---|---|---|
+| bge-small-en-v1.5 | 1.00 | 1.00 | 0.80 | 0.186 | ~200 MB |
+| snowflake-arctic-embed-s | 1.00 | 1.00 | 0.70 | 0.131 | ~220 MB |
+| jina-embeddings-v2-small-en | 1.00 | 1.00 | 0.80 | 0.133 | ~230 MB |
+| bge-base-en-v1.5 | 1.00 | 1.00 | 0.70 | 0.222 | ~770 MB |
+
+All rank jobs perfectly on this (easy, 20-item) set, so it is a sanity check rather than a
+benchmark. bge-small ties for best memory lookup, separates relevant from irrelevant
+jobs better than the other small models, and is the lightest. Its input limit is 512
+tokens; long documents are chunked (M9). jina-v2-small (8K tokens) is the drop-in
+alternative if long single inputs matter. Changing the model later means a new embedding
+space and re-embedding (ADR-0008).

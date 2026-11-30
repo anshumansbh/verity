@@ -72,6 +72,8 @@ the model.**
   swapped.
 - `kek_id` per row enables rotation: a CLI command re-wraps DEKs under a new KEK
   without decrypting payloads into logs.
+- The Anthropic API key is stored with `verity-admin set-api-key anthropic` and read by
+  `llm` once per process (re-read after a 401).
 - Only `integrations` (and `llm` for provider keys) can request decryption, through a
   `CredentialVault.use(owner_ref)` context manager. Plaintext lives only in memory for
   the call. Every decryption is audited (`credential.accessed`, without content).

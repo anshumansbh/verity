@@ -108,24 +108,26 @@ CREATE TABLE outbox_events (
 CREATE INDEX ON outbox_events (occurred_at) WHERE published_at IS NULL;
 ```
 
-### M3 — Model gateway
+### M3 — Model gateway (implemented: migration 0003)
 
 ```sql
+-- One row per model call attempt, including failed attempts (cost 0).
 CREATE TABLE model_usage (
   id uuid PRIMARY KEY,
-  run_id uuid, step_id uuid,                -- FKs added in M5
-  purpose text NOT NULL,                    -- 'chat','embedding','classification',…
-  provider text NOT NULL, model text NOT NULL,
-  input_tokens int NOT NULL DEFAULT 0, output_tokens int NOT NULL DEFAULT 0,
-  cached_tokens int NOT NULL DEFAULT 0,
-  cost_usd numeric(12,6),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  purpose text NOT NULL,                     -- 'chat', 'job.evaluate', 'admin.ping', …
+  provider text NOT NULL, model text NOT NULL, profile text,
+  run_id uuid, step_id uuid,                 -- FKs added in M5
+  input_tokens int NOT NULL, output_tokens int NOT NULL,
+  cache_read_tokens int NOT NULL, cache_write_tokens int NOT NULL,
+  cost_usd numeric(12,6) NOT NULL,           -- estimate from list prices
   latency_ms int NOT NULL,
-  outcome text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
+  outcome text NOT NULL CHECK (outcome IN ('success','error','refusal')),
+  error_code text, request_id text
 );
 CREATE INDEX ON model_usage (created_at);
 CREATE INDEX ON model_usage (run_id);
--- Model catalog is config + provider discovery, cached in Redis; not a table initially.
+-- The model catalog and routing profiles are code + config, not tables.
 ```
 
 ### M4 — Conversations

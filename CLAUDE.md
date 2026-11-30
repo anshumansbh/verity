@@ -10,6 +10,7 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 - `./scripts/check.sh` — all gates: ruff format/check, mypy --strict, import-linter, pytest + coverage
 - `./scripts/check.sh --unit` — same without Docker-backed integration tests
 - `uv run pytest -m integration` — PostgreSQL+pgvector via testcontainers (needs Docker)
+- `ANTHROPIC_API_KEY=… uv run pytest -m live` — real Anthropic API (opt-in, costs cents)
 - `uv run alembic revision -m "…"` / `uv run alembic upgrade head` — migrations
   (env lives in `src/verity/db/migrations`; DB URL from `VERITY_DATABASE__URL`)
 - `scripts/init-secrets.sh && docker compose up -d --build` — local stack on 127.0.0.1:8000
@@ -32,5 +33,7 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 
 ## Current state
 
-M1 (foundation) and M2 (identity, vault, audit, events) done — see `docs/roadmap.md`.
+M1–M3 done (foundation; identity/vault/audit/events; model gateway) — see `docs/roadmap.md`.
+Model calls go only through `container.llm` (`ModelGateway`); provider SDKs only in
+`verity.llm.providers` / `verity.llm.embeddings` (import contract).
 Auth: every `/v1` route needs a device token except `/v1/auth/login` (`verity.api.v1.PUBLIC_PATHS`).

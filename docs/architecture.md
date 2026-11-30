@@ -376,8 +376,9 @@ integrations/microsoft_graph/
   and falls back down the list. Fallback across providers is allowed only between
   models that satisfy the same profile.
 - Every call records a `model_usage` row (tokens, cost, latency, provider, run/step).
-- API keys are stored in the credential vault, not in environment variables, once the
-  vault exists (M2). Consumer subscriptions (Claude.ai, ChatGPT Plus) are not API
+- API keys are stored in the credential vault (`verity-admin set-api-key anthropic`), not
+  in environment variables. A daily cost limit (`llm.daily_cost_limit_usd`) is checked
+  before every call. Consumer subscriptions (Claude.ai, ChatGPT Plus) are not API
   access and are not supported.
 - **Initial provider: Anthropic Claude only** (ADR-0015). The gateway interface stays
   provider-neutral; OpenAI, Gemini and Ollama adapters are deferred, not designed out.

@@ -11,11 +11,15 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.12-slim-bookworm AS runtime
-RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin verity
+RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin verity \
+ && mkdir -p /var/lib/verity/models && chown verity:verity /var/lib/verity/models
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY alembic.ini ./
-ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    VERITY_LLM__EMBEDDING__CACHE_DIR=/var/lib/verity/models \
+    HF_HOME=/var/lib/verity/models/hf \
+    HF_HUB_DISABLE_TELEMETRY=1
 USER verity
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=3 \

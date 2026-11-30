@@ -10,7 +10,7 @@ layers =
     verity.app | verity.admin
     verity.api
     verity.container
-    verity.identity | verity.credentials
+    verity.llm | verity.identity | verity.credentials
     verity.audit | verity.events
     verity.db | verity.observability
     verity.config
@@ -32,6 +32,7 @@ forbidden_modules =
 name = Only the API and app layers know about HTTP frameworks
 type = forbidden
 source_modules =
+    verity.llm
     verity.identity
     verity.credentials
     verity.audit
@@ -42,3 +43,18 @@ source_modules =
 forbidden_modules =
     fastapi
     starlette
+
+[importlinter:contract:provider-sdks]
+name = Provider SDKs only in llm adapters (ADR-0005)
+type = forbidden
+source_modules =
+    verity
+forbidden_modules =
+    anthropic
+    fastembed
+    onnxruntime
+ignore_imports =
+    verity.llm.providers.anthropic -> anthropic
+    verity.llm.embeddings -> fastembed
+    verity.llm.embeddings -> onnxruntime
+allow_indirect_imports = True

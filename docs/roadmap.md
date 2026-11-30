@@ -65,13 +65,17 @@ audit log, outbox + event bus, `verity-admin`. Design and acceptance criteria:
 the Compose stack). Changes from plan: no browser sessions or pairing codes (ADR-0021);
 login throttling is per-account in PostgreSQL rather than Redis.
 
-## M3 — Model gateway
+## M3 — Model gateway  ✅ completed 2026-12-01
 Canonical message format; **Anthropic adapter** (streaming, tool use, structured
 output, prompt caching); local CPU embedding model behind `embed()`; catalog, router
 with Claude-model fallback, circuit breaker; `model_usage` and cost reporting. Other
 providers deferred (ADR-0015).
 **Exit:** adapter contract tests pass (recorded fixtures + opt-in live tests); overload
 on the primary model falls back to the secondary model.
+**Result:** done — see [milestones/m3-model-gateway.md](milestones/m3-model-gateway.md).
+Contract fixtures are hand-written from the documented wire format; the live tests exist
+but haven't run yet (no API key). Embedding model: bge-small-en-v1.5 (ADR-0015
+amendment). Batches API deferred to JS-1.
 
 ## M4 — Conversations and basic chat
 Conversations/messages, context window assembly, SSE streaming, a minimal orchestrator
