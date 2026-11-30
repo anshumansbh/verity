@@ -151,3 +151,26 @@ async def test_prompt_cache_hits_on_repeat(gateway: ModelGateway) -> None:
     second = await gateway.chat(request, purpose="live.test", model=HAIKU)
     assert first.usage.cache_write_tokens + first.usage.cache_read_tokens > 0
     assert second.usage.cache_read_tokens > 0
+
+
+async def test_multi_turn_chat_with_text_only_history(gateway: ModelGateway) -> None:
+    """M4 replays earlier turns as text only (thinking stripped); the API must accept it."""
+    from verity.orchestration.context import build_chat_request
+
+    first = await gateway.chat(
+        ChatRequest(
+            messages=(Message.user("Remember the number 41. Reply 'ok'."),), max_tokens=500
+        ),
+        purpose="live.test",
+        model=HAIKU,
+    )
+    history = [
+        Message.user("Remember the number 41. Reply 'ok'."),
+        first.message,
+        Message.user("What number plus one? Reply with digits only."),
+    ]
+    request = build_chat_request(
+        system="You are a test assistant.", history=history, budget_tokens=10_000, max_tokens=500
+    )
+    second = await gateway.chat(request, purpose="live.test", model=HAIKU)
+    assert "42" in second.text

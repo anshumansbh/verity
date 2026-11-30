@@ -105,8 +105,10 @@ def test_orm_models_match_migrated_schema(template_url: str) -> None:
     from sqlalchemy import create_engine
 
     import verity.audit.models
+    import verity.conversations.models
     import verity.credentials.models
     import verity.events.models
+    import verity.execution.models
     import verity.identity.models
     import verity.llm.usage  # noqa: F401 - registers tables on Base.metadata
     from verity.db import Base

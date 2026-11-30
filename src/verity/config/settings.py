@@ -232,6 +232,33 @@ class LlmSettings(_Section):
         return self
 
 
+class AgentSettings(_Section):
+    """The assistant's own identity."""
+
+    name: str = Field(default="Verity", min_length=1, max_length=50)
+    email: str | None = Field(
+        default=None,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+        description="The agent's own mailbox (Microsoft account connected in M7); it sends "
+        "reports and is their default recipient. Personal data: set it in .env, not in git.",
+    )
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        return None if value == "" else value
+
+
+class ChatSettings(_Section):
+    default_profile: str = Field(default="fast", description="llm profile for chat turns")
+    context_token_budget: int = Field(
+        default=30_000, ge=1_000, le=900_000, description="Estimated history tokens sent per turn"
+    )
+    max_output_tokens: int = Field(default=4096, ge=256, le=128_000)
+    delta_flush_ms: int = Field(default=100, ge=10, le=2000, description="Coalesce stream deltas")
+    sse_keepalive_s: float = Field(default=15.0, gt=0, le=120)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="VERITY_",
@@ -249,6 +276,16 @@ class Settings(BaseSettings):
     vault: VaultSettings
     events: EventSettings = EventSettings()
     llm: LlmSettings = LlmSettings()
+    agent: AgentSettings = AgentSettings()
+    chat: ChatSettings = ChatSettings()
+
+    @model_validator(mode="after")
+    def _chat_profile_exists(self) -> "Settings":
+        if self.chat.default_profile not in self.llm.profiles:
+            raise ValueError(
+                f"chat.default_profile {self.chat.default_profile!r} is not an llm profile"
+            )
+        return self
 
     @classmethod
     def settings_customise_sources(

@@ -1,6 +1,8 @@
 # Module boundary contracts (ADR-0002). Grows as modules are added.
 [importlinter]
-root_package = verity
+root_packages =
+    verity
+    verity_cli
 include_external_packages = True
 
 [importlinter:contract:layers]
@@ -10,6 +12,8 @@ layers =
     verity.app | verity.admin
     verity.api
     verity.container
+    verity.orchestration
+    verity.execution | verity.conversations
     verity.llm | verity.identity | verity.credentials
     verity.audit | verity.events
     verity.db | verity.observability
@@ -32,6 +36,9 @@ forbidden_modules =
 name = Only the API and app layers know about HTTP frameworks
 type = forbidden
 source_modules =
+    verity.orchestration
+    verity.execution
+    verity.conversations
     verity.llm
     verity.identity
     verity.credentials
@@ -58,3 +65,11 @@ ignore_imports =
     verity.llm.embeddings -> fastembed
     verity.llm.embeddings -> onnxruntime
 allow_indirect_imports = True
+
+[importlinter:contract:cli-is-a-client]
+name = The CLI client uses only the HTTP API, never server code
+type = forbidden
+source_modules =
+    verity_cli
+forbidden_modules =
+    verity

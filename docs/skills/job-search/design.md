@@ -86,7 +86,7 @@ class JobSearchConfig(BaseModel):
     weights: ScoreWeights = ScoreWeights(
         tech=25, embedded_auto=25, architecture=15, experience=15, domain=10, location=10
     )
-    report: ReportConfig  # recipient (owner's Outlook address), subject template,
+    report: ReportConfig  # recipient (default: the agent mailbox, agent.email), subject template,
     # send_when_empty=False, include_scores=True
     evaluation: EvalConfig  # model profiles for extract / primary / secondary,
     # secondary band e.g. 75–90, daily cost ceiling

@@ -3,10 +3,10 @@
 Self-hosted, extensible personal AI agent platform. Design documents are in
 [`docs/`](docs/README.md); development conventions are in [`CLAUDE.md`](CLAUDE.md).
 
-Status: **M3 done** — foundation, owner account with persistent device login, encrypted
-credential vault, hash-chained audit log, event outbox, and the Claude model gateway
-(streaming, tools, structured output, fallback, cost tracking, local embeddings).
-Next: M4 (conversations and chat).
+Status: **M4 done** — foundation, owner account with persistent device login, encrypted
+credential vault, audit log, Claude model gateway (fallback, cost tracking, local
+embeddings), conversations with streamed chat over SSE, and the `verity` CLI.
+Next: M5 (execution engine, tools, permissions).
 
 ## Run locally
 
@@ -18,6 +18,8 @@ docker compose exec api verity-admin create-owner --email you@example.com --name
 docker compose exec api verity-admin set-api-key anthropic   # from console.anthropic.com
 docker compose restart api
 docker compose exec api verity-admin llm-ping                # one tiny Claude call
+uv run verity login --email you@example.com                  # once; stays signed in
+uv run verity chat                                           # Ctrl-C cancels an answer
 ```
 
 Checks: `./scripts/check.sh` (add `--unit` to skip Docker-backed tests).

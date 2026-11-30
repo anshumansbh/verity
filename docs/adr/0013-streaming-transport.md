@@ -1,6 +1,6 @@
 # ADR-0013: SSE for run streaming, WebSocket for voice
 
-- Status: Proposed
+- Status: Accepted (text streaming implemented in M4, 2026-12-01)
 - Date: 2026-12-01
 
 ## Context

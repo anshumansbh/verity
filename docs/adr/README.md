@@ -14,7 +14,7 @@
 | [0010](0010-policy-based-tool-authorization.md) | Policy-based tool authorization | Proposed |
 | [0011](0011-event-bus-in-process-with-outbox.md) | In-process event bus with outbox | Proposed |
 | [0012](0012-single-user-deployment.md) | Single-user deployment | Accepted |
-| [0013](0013-streaming-transport.md) | SSE for runs, WebSocket for voice | Proposed |
+| [0013](0013-streaming-transport.md) | SSE for runs, WebSocket for voice | Accepted |
 | [0014](0014-tooling-and-quality-gates.md) | Tooling and quality gates | Proposed |
 | [0015](0015-claude-only-provider-and-local-embeddings.md) | Claude only; local embeddings | Accepted |
 | [0016](0016-clients-cli-and-android.md) | Clients: CLI and Android app | Accepted |

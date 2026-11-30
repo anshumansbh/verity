@@ -5,6 +5,7 @@ On an unavailability error the next model in the profile is tried, unless text h
 already been streamed to the caller (switching models mid-answer would garble it).
 """
 
+import asyncio
 import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
@@ -159,6 +160,27 @@ class ModelGateway:
                         result = item
                 if result is None:
                     raise ModelError("Provider stream ended without a final message.")
+            except asyncio.CancelledError:
+                # The caller cancelled mid-call. Tokens already billed are unknown here; the
+                # row records that a call was cut off (cost 0 is an underestimate).
+                span.set_attribute("error.type", "cancelled")
+                span.end()
+                await asyncio.shield(
+                    self._usage.record(
+                        purpose=purpose,
+                        provider=info.provider,
+                        model=model_id,
+                        profile=profile_name,
+                        usage=Usage(),
+                        cost_usd=Decimal(0),
+                        latency_ms=int((time.monotonic() - started) * 1000),
+                        outcome="error",
+                        error_code="cancelled",
+                        run_id=run_id,
+                        step_id=step_id,
+                    )
+                )
+                raise
             except ModelError as exc:
                 latency_ms = int((time.monotonic() - started) * 1000)
                 span.set_attribute("error.type", exc.code)

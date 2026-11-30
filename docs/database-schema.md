@@ -130,14 +130,15 @@ CREATE INDEX ON model_usage (run_id);
 -- The model catalog and routing profiles are code + config, not tables.
 ```
 
-### M4 — Conversations
+### M4 — Conversations (implemented: migration 0004)
 
 ```sql
 CREATE TABLE conversations (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-  title text, channel text NOT NULL, status text NOT NULL DEFAULT 'active',
-  summary text, summary_upto_message_id uuid,
+  title text,
+  channel text NOT NULL CHECK (channel IN ('cli','android','api')),
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -147,21 +148,19 @@ CREATE TABLE messages (
   id uuid PRIMARY KEY,                      -- UUIDv7 gives chronological order
   conversation_id uuid NOT NULL REFERENCES conversations ON DELETE CASCADE,
   run_id uuid,
-  role text NOT NULL CHECK (role IN ('user','assistant','system','tool')),
-  parts jsonb NOT NULL,                     -- list[ContentPart] with provenance
-  token_count int,
+  role text NOT NULL CHECK (role IN ('user','assistant')),
+  parts jsonb NOT NULL,                     -- canonical llm parts incl. provider blocks
+  model text, stop_reason text,             -- 'end_turn', 'cancelled', 'error', …
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON messages (conversation_id, id);
 
-CREATE TABLE blobs (                         -- audio, images, attachments
-  id uuid PRIMARY KEY,
-  user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
-  storage text NOT NULL,                    -- 'local' | 's3'
-  path text NOT NULL, mime text NOT NULL, size_bytes bigint NOT NULL,
-  sha256 bytea NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
+-- runs and run_events were created in M4 as a subset of the M5 design below:
+-- runs(id, user_id, conversation_id, trigger_kind, status, options, usage, error,
+--      cancel_requested, started_at, finished_at, created_at, updated_at)
+-- run_events(id bigint identity, run_id, type, data, created_at)
+-- M5 adds skill_ids, plan, budget, tainted, working_memory, leases and steps.
+-- Planned later: conversation summaries; blobs (attachments, audio).
 ```
 
 ### M5 — Execution, tools, permissions

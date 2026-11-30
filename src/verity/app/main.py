@@ -21,14 +21,19 @@ from verity.observability import configure_logging, get_logger
 log = get_logger("verity.app")
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    settings = settings or load_settings()
+def create_app(settings: Settings | None = None, *, container: Container | None = None) -> FastAPI:
+    """``container`` lets tests substitute services (e.g. a scripted model provider)."""
+    settings = container.settings if container is not None else (settings or load_settings())
     configure_logging(settings.logging)
-    container = Container.build(settings)
+    container = container or Container.build(settings)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         log.info("app.started", version=__version__, environment=settings.environment.value)
+        try:
+            await container.runs.recover_interrupted()
+        except Exception:  # database down at boot: readiness reports it; don't crash
+            log.exception("runs.recovery_failed")
         stop = asyncio.Event()
         relay_task = (
             asyncio.create_task(container.relay.run(stop, settings.events.relay_interval_s))

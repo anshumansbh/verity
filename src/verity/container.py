@@ -4,9 +4,11 @@ from dataclasses import dataclass
 
 from verity.audit import AuditLog
 from verity.config import Settings
+from verity.conversations import ConversationService
 from verity.credentials import CredentialVault, Keyring
 from verity.db import Database, create_database
 from verity.events import EventBus, OutboxRelay
+from verity.execution import RunEventHub, RunService
 from verity.identity import IdentityService
 from verity.kernel.errors import NotFoundError
 from verity.llm import (
@@ -20,6 +22,7 @@ from verity.llm import (
 from verity.llm.embeddings import FastEmbedEmbedder
 from verity.llm.providers.anthropic import AnthropicProvider
 from verity.observability.tracing import Telemetry, setup_telemetry
+from verity.orchestration import ChatOrchestrator
 
 # Where the Anthropic API key lives in the credential vault.
 ANTHROPIC_KEY_REF = ("provider:anthropic", "api_key")
@@ -36,6 +39,9 @@ class Container:
     vault: CredentialVault
     identity: IdentityService
     llm: ModelGateway
+    conversations: ConversationService
+    runs: RunService
+    chat: ChatOrchestrator
 
     @classmethod
     def build(cls, settings: Settings) -> "Container":
@@ -82,6 +88,8 @@ class Container:
                 else None
             ),
         )
+        conversations = ConversationService(db)
+        runs = RunService(db, RunEventHub())
         return cls(
             settings=settings,
             db=db,
@@ -92,9 +100,13 @@ class Container:
             vault=vault,
             identity=IdentityService(db, audit, events, settings.auth),
             llm=gateway,
+            conversations=conversations,
+            runs=runs,
+            chat=ChatOrchestrator(db, conversations, runs, gateway, settings.chat, settings.agent),
         )
 
     async def aclose(self) -> None:
+        await self.runs.aclose()
         await self.llm.aclose()
         await self.db.dispose()
         self.telemetry.shutdown()

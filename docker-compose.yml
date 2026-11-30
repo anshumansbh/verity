@@ -7,6 +7,7 @@ x-verity-env: &verity-env
   VERITY_ENVIRONMENT: ${VERITY_ENVIRONMENT:-development}
   VERITY_SECRETS_DIR: /run/secrets
   VERITY_LOGGING__FORMAT: json
+  VERITY_AGENT__EMAIL: ${VERITY_AGENT__EMAIL:-}  # set in .env (git-ignored)
 
 services:
   postgres:

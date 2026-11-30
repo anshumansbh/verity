@@ -20,6 +20,7 @@ dependencies = [
     "opentelemetry-instrumentation-sqlalchemy>=0.49b0",
     "argon2-cffi>=23.1",
     "cryptography>=43",
+    "httpx>=0.28",  # verity CLI client
     "anthropic>=1.0",
     "fastembed>=0.5",
 ]
@@ -27,6 +28,7 @@ dependencies = [
 [project.scripts]
 verity-api = "verity.app.main:run"
 verity-admin = "verity.admin.cli:run"
+verity = "verity_cli.app:run"
 
 [dependency-groups]
 dev = [
@@ -46,7 +48,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/verity"]
+packages = ["src/verity", "src/verity_cli"]
 
 [tool.uv]
 default-groups = ["dev"]
@@ -71,7 +73,7 @@ ignore = ["S101"]  # assert is fine in tests; production code uses explicit erro
 python_version = "3.12"
 strict = true
 mypy_path = "src"
-packages = ["verity"]
+packages = ["verity", "verity_cli"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
@@ -91,6 +93,6 @@ markers = [
 addopts = "--strict-markers"
 
 [tool.coverage.run]
-source = ["verity"]
+source = ["verity", "verity_cli"]
 branch = true
 concurrency = ["greenlet", "thread"]  # SQLAlchemy async runs ORM code in greenlets

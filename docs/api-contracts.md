@@ -51,6 +51,12 @@ HTTP setup endpoint. Errors: 401 `unauthenticated` (with `WWW-Authenticate: Bear
 
 ### Conversations and runs (M4–M5)
 
+Implemented in M4: all routes below. `options` accepts only `model_profile`; parts
+accept only text. SSE events so far: `run.started`, `message.delta`, `message.completed
+{message_id, stop_reason}`, `run.completed {usage}`, `run.failed {error: {code, detail}}`,
+`run.cancelled`. Each SSE `id:` is the event's `seq`; resume with `Last-Event-ID` or
+`?after=`.
+
 | Method | Path | Description |
 |---|---|---|
 | GET/POST | `/v1/conversations` | List / create. |

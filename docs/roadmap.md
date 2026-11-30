@@ -77,11 +77,14 @@ Contract fixtures are hand-written from the documented wire format; the live tes
 but haven't run yet (no API key). Embedding model: bge-small-en-v1.5 (ADR-0015
 amendment). Batches API deferred to JS-1.
 
-## M4 — Conversations and basic chat
+## M4 — Conversations and basic chat  ✅ completed 2026-12-01
 Conversations/messages, context window assembly, SSE streaming, a minimal orchestrator
 with no tools, and the **`verity` CLI** (login/pair, chat with streaming, list
 conversations). **Exit:** chat with Claude from the CLI against the VPS, history
 persisted, cancel works.
+**Result:** done locally — see [milestones/m4-conversations-chat.md](milestones/m4-conversations-chat.md).
+Runs execute in the API process until M5. A real Claude answer and the VPS run are pending
+the owner's API key; there is no pairing step (ADR-0021: `verity login`).
 
 ## M5 — Execution engine, tools, permissions
 Runs/steps state machine, worker process, leases/heartbeats, retries, budgets,

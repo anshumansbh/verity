@@ -14,7 +14,8 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 - `uv run alembic revision -m "…"` / `uv run alembic upgrade head` — migrations
   (env lives in `src/verity/db/migrations`; DB URL from `VERITY_DATABASE__URL`)
 - `scripts/init-secrets.sh && docker compose up -d --build` — local stack on 127.0.0.1:8000
-- `docker compose exec api verity-admin --help` — owner account, devices, audit-verify, KEK rotation
+- `docker compose exec api verity-admin --help` — owner account, devices, audit-verify, KEK rotation, API key
+- `uv run verity --help` — CLI client (`login`, `chat`, `conversations`, …)
 
 ## Rules
 
@@ -33,7 +34,9 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 
 ## Current state
 
-M1–M3 done (foundation; identity/vault/audit/events; model gateway) — see `docs/roadmap.md`.
+M1–M4 done (foundation; identity/vault/audit/events; model gateway; conversations,
+SSE chat runs, `verity` CLI) — see `docs/roadmap.md`. Runs execute in the API process
+until M5. `verity_cli` is an HTTP client and must not import `verity`.
 Model calls go only through `container.llm` (`ModelGateway`); provider SDKs only in
 `verity.llm.providers` / `verity.llm.embeddings` (import contract).
 Auth: every `/v1` route needs a device token except `/v1/auth/login` (`verity.api.v1.PUBLIC_PATHS`).

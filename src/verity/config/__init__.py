@@ -1,7 +1,9 @@
 """Settings: defaults → TOML file → environment variables (highest precedence)."""
 
 from verity.config.settings import (
+    AgentSettings,
     AuthSettings,
+    ChatSettings,
     DatabaseSettings,
     EmbeddingSettings,
     Environment,
@@ -16,7 +18,9 @@ from verity.config.settings import (
 )
 
 __all__ = [
+    "AgentSettings",
     "AuthSettings",
+    "ChatSettings",
     "DatabaseSettings",
     "EmbeddingSettings",
     "Environment",
