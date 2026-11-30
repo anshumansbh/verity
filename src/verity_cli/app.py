@@ -282,6 +282,12 @@ def main(
         return 1
     except KeyboardInterrupt:
         return 130
+    except EOFError:
+        print(
+            "Error: no input (run this in an interactive terminal, or use --password-stdin).",
+            file=sys.stderr,
+        )
+        return 1
 
 
 def run() -> None:
