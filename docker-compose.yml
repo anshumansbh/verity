@@ -1,0 +1,99 @@
+# Verity stack. Local:   docker compose up -d --build
+#               VPS:     docker compose --profile proxy up -d --build   (adds Caddy + TLS)
+# Secrets: run scripts/init-secrets.sh once to create ./secrets/.
+name: verity
+
+x-verity-env: &verity-env
+  VERITY_ENVIRONMENT: ${VERITY_ENVIRONMENT:-development}
+  VERITY_SECRETS_DIR: /run/secrets
+  VERITY_LOGGING__FORMAT: json
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: verity
+      POSTGRES_USER: verity
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets: [postgres_password]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U verity -d verity"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    # Redis holds only reconstructible data (ADR-0011): no persistence.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb",
+              "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+
+  migrate:
+    build: .
+    image: verity:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *verity-env
+    secrets:
+      - source: database_url
+        target: VERITY_DATABASE__URL
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+    networks: [internal]
+
+  api:
+    image: verity:local
+    restart: unless-stopped
+    environment:
+      <<: *verity-env
+      VERITY_SERVER__HOST: 0.0.0.0
+      # Only Caddy (same private network) and the host's loopback can reach the API.
+      VERITY_SERVER__FORWARDED_ALLOW_IPS: "*"
+    secrets:
+      - source: database_url
+        target: VERITY_DATABASE__URL
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    ports: ["127.0.0.1:8000:8000"]  # loopback only; public traffic goes through Caddy
+    networks: [internal]
+
+  caddy:
+    image: caddy:2.8-alpine
+    profiles: [proxy]
+    restart: unless-stopped
+    environment:
+      # Set VERITY_DOMAIN in .env on the VPS; "localhost" uses a local self-signed cert.
+      VERITY_DOMAIN: ${VERITY_DOMAIN:-localhost}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: {condition: service_healthy}
+    networks: [internal]
+
+secrets:
+  postgres_password:
+    file: ./secrets/postgres_password
+  database_url:
+    file: ./secrets/database_url
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
+
+networks:
+  internal:

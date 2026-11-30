@@ -1,0 +1,11 @@
+.coverage
+data/private/
+.env
+htmlcov/
+*.key
+.mypy_cache/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+secrets/
+.venv/

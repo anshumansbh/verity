@@ -1,0 +1,38 @@
+# Module boundary contracts (ADR-0002). Grows as modules are added.
+[importlinter]
+root_package = verity
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Platform layering (higher layers may import lower ones, never the reverse)
+type = layers
+layers =
+    verity.app
+    verity.api
+    verity.container
+    verity.db | verity.observability
+    verity.config
+    verity.kernel
+
+[importlinter:contract:kernel-pure]
+name = Kernel depends on nothing but the standard library
+type = forbidden
+source_modules =
+    verity.kernel
+forbidden_modules =
+    fastapi
+    sqlalchemy
+    pydantic
+    structlog
+    opentelemetry
+
+[importlinter:contract:no-web-below-api]
+name = Only the API and app layers know about HTTP frameworks
+type = forbidden
+source_modules =
+    verity.db
+    verity.config
+    verity.kernel
+forbidden_modules =
+    fastapi
+    starlette

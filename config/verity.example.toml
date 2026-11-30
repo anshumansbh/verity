@@ -1,0 +1,25 @@
+# Non-secret settings. Point VERITY_CONFIG_FILE at a copy of this file.
+# Environment variables (VERITY_SECTION__KEY) override anything here.
+# Never put secrets (database URL with password, API keys) in this file.
+
+environment = "development"
+
+[server]
+host = "127.0.0.1"
+port = 8000
+readiness_timeout_s = 3.0
+
+[logging]
+level = "INFO"          # DEBUG | INFO | WARNING | ERROR
+format = "console"      # json | console
+log_content = false     # never log message bodies unless debugging locally
+
+[telemetry]
+enabled = true
+exporter = "none"       # none | console | otlp
+# otlp_endpoint = "http://localhost:4318/v1/traces"
+service_name = "verity"
+
+[database]
+pool_size = 5
+max_overflow = 5

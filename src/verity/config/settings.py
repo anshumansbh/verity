@@ -1,0 +1,187 @@
+"""Typed, validated application settings.
+
+Precedence (highest first): init kwargs → environment (``VERITY_`` prefix, ``__`` for
+nesting, e.g. ``VERITY_DATABASE__URL``) → secrets directory (Docker secrets) → TOML file
+(``VERITY_CONFIG_FILE``) → defaults.
+
+Secrets (database password, future KEK) must come from the environment or secret files,
+never from the TOML file checked into a deployment repository.
+"""
+
+import os
+from enum import StrEnum
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PostgresDsn,
+    SecretStr,
+    ValidationError,
+    field_validator,
+)
+from pydantic.fields import FieldInfo
+from pydantic_settings import (
+    BaseSettings,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+    TomlConfigSettingsSource,
+)
+
+from verity.kernel.errors import ConfigurationError
+
+CONFIG_FILE_ENV = "VERITY_CONFIG_FILE"
+SECRETS_DIR_ENV = "VERITY_SECRETS_DIR"
+
+
+class Environment(StrEnum):
+    DEVELOPMENT = "development"
+    TEST = "test"
+    PRODUCTION = "production"
+
+
+class _Section(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class DatabaseSettings(_Section):
+    url: SecretStr = Field(description="postgresql+psycopg://user:pass@host:port/db")
+    pool_size: int = Field(default=5, ge=1, le=100)
+    max_overflow: int = Field(default=5, ge=0, le=100)
+    pool_timeout_s: float = Field(default=10.0, gt=0)
+    connect_timeout_s: float = Field(default=5.0, gt=0)
+    echo: bool = False
+
+    @field_validator("url")
+    @classmethod
+    def _postgres_psycopg_only(cls, value: SecretStr) -> SecretStr:
+        raw = value.get_secret_value()
+        try:
+            PostgresDsn(raw)
+        except ValidationError as exc:
+            raise ValueError("database.url is not a valid PostgreSQL URL") from exc
+        if not raw.startswith("postgresql+psycopg://"):
+            raise ValueError("database.url must use the psycopg driver: postgresql+psycopg://…")
+        return value
+
+
+class LoggingSettings(_Section):
+    level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    format: Literal["json", "console"] = "json"
+    log_content: bool = Field(
+        default=False, description="Log message bodies. Off by default (privacy)."
+    )
+
+
+class ServerSettings(_Section):
+    host: str = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
+    readiness_timeout_s: float = Field(default=3.0, gt=0, le=30)
+    forwarded_allow_ips: str = Field(
+        default="127.0.0.1",
+        description="Proxies trusted for X-Forwarded-* headers (the Caddy container in compose).",
+    )
+
+
+class TelemetrySettings(_Section):
+    enabled: bool = True
+    exporter: Literal["none", "console", "otlp"] = "none"
+    otlp_endpoint: str | None = None
+    service_name: str = "verity"
+
+
+class SecretFilesSource(PydanticBaseSettingsSource):
+    """Docker-secrets style source: one file per setting, named like its env variable.
+
+    ``<dir>/VERITY_DATABASE__URL`` containing the raw value sets ``database.url``.
+    Trailing newlines are stripped. Unrelated files are ignored.
+    """
+
+    def __init__(self, settings_cls: type[BaseSettings], secrets_dir: Path) -> None:
+        super().__init__(settings_cls)
+        self._dir = secrets_dir
+
+    def get_field_value(self, field: FieldInfo, field_name: str) -> tuple[Any, str, bool]:
+        raise NotImplementedError  # unused: __call__ is overridden
+
+    def __call__(self) -> dict[str, Any]:
+        if not self._dir.is_dir():
+            raise ConfigurationError(f"{SECRETS_DIR_ENV} is not a directory: {self._dir}")
+        values: dict[str, Any] = {}
+        for path in sorted(self._dir.iterdir()):
+            name = path.name.upper()
+            if not path.is_file() or not name.startswith("VERITY_"):
+                continue
+            keys = name.removeprefix("VERITY_").lower().split("__")
+            node = values
+            for key in keys[:-1]:
+                node = node.setdefault(key, {})
+            node[keys[-1]] = path.read_text().rstrip("\n")
+        return values
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="VERITY_",
+        env_nested_delimiter="__",
+        extra="forbid",
+        frozen=True,
+    )
+
+    environment: Environment = Environment.DEVELOPMENT
+    database: DatabaseSettings
+    server: ServerSettings = ServerSettings()
+    logging: LoggingSettings = LoggingSettings()
+    telemetry: TelemetrySettings = TelemetrySettings()
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        sources: list[PydanticBaseSettingsSource] = [init_settings, env_settings]
+        secrets_dir = os.environ.get(SECRETS_DIR_ENV)
+        if secrets_dir:
+            sources.append(SecretFilesSource(settings_cls, Path(secrets_dir)))
+        config_file = os.environ.get(CONFIG_FILE_ENV)
+        if config_file:
+            sources.append(TomlConfigSettingsSource(settings_cls, toml_file=Path(config_file)))
+        return tuple(sources)
+
+
+def _env_hint(loc: tuple[int | str, ...]) -> str:
+    """Name the environment variable(s) that would fix an error at ``loc``."""
+    base = "VERITY_" + "__".join(str(part).upper() for part in loc)
+    field = Settings.model_fields.get(str(loc[0])) if len(loc) == 1 else None
+    section = field.annotation if field is not None else None
+    if isinstance(section, type) and issubclass(section, BaseModel):
+        required = [n for n, f in section.model_fields.items() if f.is_required()]
+        if required:
+            return ", ".join(f"{base}__{name.upper()}" for name in required)
+    return base
+
+
+def _format_validation_error(exc: ValidationError) -> str:
+    lines = []
+    for err in exc.errors():
+        location = ".".join(str(part) for part in err["loc"]) or "<root>"
+        lines.append(f"  - {location}: {err['msg']} (env: {_env_hint(err['loc'])})")
+    return "Invalid configuration:\n" + "\n".join(lines)
+
+
+def load_settings(**overrides: object) -> Settings:
+    """Load and validate settings, raising ConfigurationError with a readable summary."""
+    config_file = os.environ.get(CONFIG_FILE_ENV)
+    if config_file and not Path(config_file).is_file():
+        raise ConfigurationError(f"{CONFIG_FILE_ENV} points to a missing file: {config_file}")
+    try:
+        return Settings(**overrides)  # type: ignore[arg-type]
+    except ValidationError as exc:
+        # Pydantic error messages don't echo SecretStr values; input values are excluded.
+        raise ConfigurationError(_format_validation_error(exc)) from None

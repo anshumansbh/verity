@@ -1,0 +1,16 @@
+# Public entry point (ADR-0017). Automatic HTTPS via Let's Encrypt for $VERITY_DOMAIN.
+{$VERITY_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	reverse_proxy api:8000 {
+		health_uri /health/live
+	}
+}
