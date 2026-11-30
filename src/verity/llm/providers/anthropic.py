@@ -152,12 +152,30 @@ def map_error(exc: anthropic.AnthropicError) -> ModelError:
         detail = f"Anthropic {status} {kind or ''}".strip()
         if kind in _UNAVAILABLE_TYPES or status in (408, 409, 429, 529) or status >= 500:
             return ModelUnavailableError(detail, request_id=request_id)
+        message = _api_message(exc)
         if status in (401, 402, 403):
             return ModelConfigurationError(detail, request_id=request_id)
+        if "credit balance" in message.lower() or "billing" in message.lower():
+            # Sent as a 400, but it's an account problem: no retry or fallback will help.
+            return ModelConfigurationError(
+                "Anthropic account has no API credit: add credit under Plans & Billing at "
+                "console.anthropic.com.",
+                request_id=request_id,
+            )
         if status == 404:
             return ModelNotFoundError(detail, request_id=request_id)
-        return ModelRequestError(f"{detail}: {exc.message}"[:500], request_id=request_id)
+        return ModelRequestError(f"{detail}: {message}"[:500], request_id=request_id)
     return ModelError(f"Anthropic client error: {type(exc).__name__}")
+
+
+def _api_message(exc: anthropic.APIStatusError) -> str:
+    """The API's own error message, without the SDK's 'Error code: …' wrapper."""
+    body = exc.body
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            return str(error["message"])
+    return str(exc.message)
 
 
 # ---------------------------------------------------------------- adapter

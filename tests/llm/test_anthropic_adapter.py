@@ -286,3 +286,24 @@ async def test_missing_key_surfaces_configuration_error() -> None:
     p = AnthropicProvider(no_key, timeout_s=5, max_retries=0)
     with pytest.raises(ModelConfigurationError, match="No Anthropic API key"):
         await run(p, ChatRequest(messages=(Message.user("x"),)))
+
+
+async def test_no_credit_is_a_configuration_error_with_clean_message() -> None:
+    rec = fx.Recorder(
+        fx.error_response(
+            400,
+            "invalid_request_error",
+            "Your credit balance is too low to access the Anthropic API. Please go to Plans & "
+            "Billing to upgrade or purchase credits.",
+        )
+    )
+    with pytest.raises(ModelConfigurationError, match="no API credit") as info:
+        await run(provider(rec), ChatRequest(messages=(Message.user("x"),)))
+    assert "Error code" not in info.value.detail
+
+
+async def test_bad_request_message_is_unwrapped() -> None:
+    rec = fx.Recorder(fx.error_response(400, "invalid_request_error", "prompt is too long"))
+    with pytest.raises(ModelRequestError) as info:
+        await run(provider(rec), ChatRequest(messages=(Message.user("x"),)))
+    assert info.value.detail == "Anthropic 400 invalid_request_error: prompt is too long"
