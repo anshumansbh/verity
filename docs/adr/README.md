@@ -7,11 +7,11 @@
 | [0003](0003-skill-tool-capability-integration-layering.md) | Skill → Tool → Capability → Integration layering and public SDK | Proposed |
 | [0004](0004-plugin-trust-model.md) | Plugin trust model | Proposed |
 | [0005](0005-model-gateway-with-thin-adapters.md) | Own model gateway with thin adapters | Accepted |
-| [0006](0006-unified-run-step-execution-model.md) | One execution engine over a unified run/step model | Proposed |
+| [0006](0006-unified-run-step-execution-model.md) | One execution engine over a unified run/step model | Accepted |
 | [0007](0007-background-execution.md) | Background execution on a PostgreSQL queue (Procrastinate) | Accepted |
 | [0008](0008-postgresql-pgvector-and-embedding-spaces.md) | PostgreSQL + pgvector with embedding spaces | Proposed |
 | [0009](0009-credential-envelope-encryption.md) | Credential envelope encryption | Proposed |
-| [0010](0010-policy-based-tool-authorization.md) | Policy-based tool authorization | Proposed |
+| [0010](0010-policy-based-tool-authorization.md) | Policy-based tool authorization | Accepted |
 | [0011](0011-event-bus-in-process-with-outbox.md) | In-process event bus with outbox | Proposed |
 | [0012](0012-single-user-deployment.md) | Single-user deployment | Accepted |
 | [0013](0013-streaming-transport.md) | SSE for runs, WebSocket for voice | Accepted |
@@ -23,5 +23,6 @@
 | [0019](0019-skill-actions-as-tools.md) | Skill actions registered as tools | Proposed |
 | [0020](0020-web-fetch-tool.md) | Platform web fetch tool with compliance and SSRF controls | Proposed |
 | [0021](0021-persistent-device-sessions.md) | Persistent device sessions; no browser sessions | Accepted |
+| [0022](0022-runs-table-as-work-queue.md) | The runs table is the work queue (amends 0007) | Accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

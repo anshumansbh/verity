@@ -53,7 +53,7 @@ def test_system_prompt_is_stable_within_a_day_and_falls_back_to_utc() -> None:
     evening = datetime(2026, 12, 1, 17, 0, tzinfo=UTC)  # 22:30 in Kolkata, same date
     a = system_prompt(agent_name="Verity", owner_name="A", timezone="Asia/Kolkata", now=morning)
     b = system_prompt(agent_name="Verity", owner_name="A", timezone="Asia/Kolkata", now=evening)
-    assert a == b and "Tuesday, 01 December 2026" in a and "no tools" in a
+    assert a == b and "Tuesday, 01 December 2026" in a and "approval" in a
     bad = system_prompt(agent_name="V", owner_name="A", timezone="Mars/Base", now=morning)
     assert "time zone UTC" in bad
 

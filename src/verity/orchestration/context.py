@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from verity.llm import ChatRequest, Message, TextPart
 from verity.llm.types import ImagePart, Part
+from verity.llm.untrusted import UNTRUSTED_NOTICE
 
 CHARS_PER_TOKEN = 3.0  # conservative for English with current Claude tokenizers
 
@@ -61,8 +62,11 @@ def system_prompt(*, agent_name: str, owner_name: str, timezone: str, now: datet
         f"You are {agent_name}, the personal AI assistant of {owner_name}.\n"
         f"Today is {local:%A, %d %B %Y} (time zone {timezone}).\n"
         "Answer directly and concisely; use Markdown only when it helps.\n"
-        "You have no tools yet: you cannot browse the web, read or send email, or access "
-        "files or calendars. If asked to, say so plainly instead of pretending."
+        "Use the tools you are given when they help (exact arithmetic, the current time). "
+        "Some actions need the owner's approval; if one is declined or fails, say so and "
+        "don't retry it in another way. You cannot browse the web, read or send email, or "
+        "access files or calendars unless a tool for it is listed; never pretend to.\n"
+        f"{UNTRUSTED_NOTICE}"
     )
 
 

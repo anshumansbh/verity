@@ -4,8 +4,8 @@ Events are always read from ``run_events`` (one path for replay and live); the h
 says "look again". Take ``listener()`` *before* querying, then wait on it: a notify that
 lands between the query and the wait still wakes the reader.
 
-In-process only — the API process runs chat turns itself until the M5 worker exists;
-then this becomes PostgreSQL LISTEN/NOTIFY.
+Within a process; across processes PostgreSQL NOTIFY on ``verity_run_events`` feeds it
+(see verity.app).
 """
 
 import asyncio

@@ -27,6 +27,7 @@ class RunView(BaseModel):
     usage: dict[str, Any]
     error: dict[str, Any] | None
     cancel_requested: bool
+    tainted: bool
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None
@@ -90,6 +91,7 @@ async def run_events(
 
     async def stream() -> AsyncIterator[str]:
         nonlocal cursor
+        idle = 0.0
         yield "retry: 2000\n\n"
         while True:
             wake = runs.hub.listener(run.id)  # before reading: no lost wake-ups
@@ -101,20 +103,20 @@ async def run_events(
                     return
             if events:
                 continue
-            if not runs.is_executing(run.id):
-                # Not running here (finished, or orphaned before a restart was recovered).
-                current = await runs.get(principal.user.id, run.id)
-                if current.status in ("completed", "failed", "cancelled"):
-                    final = await runs.events_after(run.id, cursor)
-                    for event in final:
-                        yield _sse(event)
-                    return
+            current = await runs.get(principal.user.id, run.id)
+            if current.status in ("completed", "failed", "cancelled"):
+                for event in await runs.events_after(run.id, cursor):
+                    yield _sse(event)
+                return
             if await request.is_disconnected():
                 return
             with contextlib.suppress(TimeoutError):
-                await asyncio.wait_for(wake.wait(), timeout=keepalive)
+                await asyncio.wait_for(wake.wait(), timeout=min(keepalive, 5.0))
                 continue
-            yield ": keepalive\n\n"
+            idle += 5.0
+            if idle >= keepalive:
+                idle = 0.0
+                yield ": keepalive\n\n"
 
     return StreamingResponse(
         stream(),

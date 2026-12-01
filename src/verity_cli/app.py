@@ -3,6 +3,7 @@
 verity login --server https://verity.example.com --email you@example.com
 verity chat                      # interactive; Ctrl-C cancels the current answer
 verity chat --last "and tomorrow?"
+verity approvals [approve|deny <id>]
 verity conversations | verity show <id> | verity usage | verity logout
 """
 
@@ -195,6 +196,12 @@ class Cli:
                     cursor = event.id or cursor
                     if event.type == "message.delta":
                         self.print(event.data["text"], end="")
+                    elif event.type == "tool.started":
+                        self.print(f"\n  [tool] {event.data.get('summary', event.data['tool'])}")
+                    elif event.type == "approval.requested":
+                        if not self._ask_approval(client, event.data):
+                            self.print("  [left pending — decide later with: verity approvals]")
+                            return 0
                     elif event.type in TERMINAL:
                         return self._finish(event.type, event.data, cancelled)
                 return 0  # stream closed without a terminal event (server shutting down)
@@ -211,6 +218,42 @@ class Cli:
                         "see it with: verity show " + conversation_id + "]"
                     )
                     return 1
+
+    def _ask_approval(self, client: VerityClient, data: dict[str, Any]) -> bool:
+        """Prompt for a decision. False if there was no answer (left pending)."""
+        self.print(f"\n  Approval needed ({data.get('risk')}, {data.get('reason')}):")
+        self.print(f"    {data.get('summary')}")
+        self.print("  Allow? [y]es / [n]o / [a]lways for this tool: ", end="")
+        answer = self.stdin.readline().strip().lower()
+        if answer not in ("y", "yes", "n", "no", "a", "always"):
+            return False
+        client.request(
+            "POST",
+            f"/v1/approvals/{data['approval_id']}/decision",
+            json={"approve": answer[0] in "ya", "remember": answer[0] == "a"},
+        )
+        self.print("verity> ", end="")
+        return True
+
+    def approvals(self, args: argparse.Namespace) -> int:
+        with closing(self.client()) as client:
+            if args.action == "list":
+                items = client.request("GET", "/v1/approvals")["items"]
+                for a in items:
+                    self.print(f"{a['id']}  {a['risk']:<22} {a['summary']}")
+                if not items:
+                    self.print("No pending approvals.")
+                return 0
+            if not args.approval_id:
+                self.print("Give the approval id (see: verity approvals).")
+                return 2
+            result = client.request(
+                "POST",
+                f"/v1/approvals/{args.approval_id}/decision",
+                json={"approve": args.action == "approve", "remember": args.remember},
+            )
+            self.print(f"{result['status']}: {result['summary']}")
+            return 0
 
     def _finish(self, event_type: str, data: dict[str, Any], cancelled: bool) -> int:
         if event_type == "run.completed":
@@ -255,6 +298,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("show", help="Print a conversation")
     p.add_argument("conversation_id")
     p.add_argument("--limit", type=int, default=50)
+    p = sub.add_parser("approvals", help="List or decide pending approvals")
+    p.add_argument("action", nargs="?", choices=["list", "approve", "deny"], default="list")
+    p.add_argument("approval_id", nargs="?")
+    p.add_argument("--remember", action="store_true", help="Also allow this tool for 30 days")
     p = sub.add_parser("usage", help="Model spend")
     p.add_argument("--days", type=int, default=7)
     return parser

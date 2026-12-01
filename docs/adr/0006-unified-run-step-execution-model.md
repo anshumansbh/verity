@@ -1,6 +1,6 @@
 # ADR-0006: One execution engine over a unified run/step model
 
-- Status: Proposed
+- Status: Accepted (agent-loop runs and steps implemented in M5, 2026-12-01; plans/DAGs later)
 - Date: 2026-12-01
 
 ## Context

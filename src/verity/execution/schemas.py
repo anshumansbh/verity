@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-RunStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
+RunStatus = Literal["queued", "running", "suspended", "completed", "failed", "cancelled"]
 
 
 class Run(BaseModel):
@@ -17,6 +17,7 @@ class Run(BaseModel):
     usage: dict[str, Any]
     error: dict[str, Any] | None
     cancel_requested: bool
+    tainted: bool
     created_at: datetime
     started_at: datetime | None
     finished_at: datetime | None

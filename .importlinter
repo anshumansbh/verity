@@ -13,6 +13,8 @@ layers =
     verity.api
     verity.container
     verity.orchestration
+    verity.tools
+    verity.permissions
     verity.execution | verity.conversations
     verity.llm | verity.identity | verity.credentials
     verity.audit | verity.events
@@ -37,6 +39,8 @@ name = Only the API and app layers know about HTTP frameworks
 type = forbidden
 source_modules =
     verity.orchestration
+    verity.tools
+    verity.permissions
     verity.execution
     verity.conversations
     verity.llm

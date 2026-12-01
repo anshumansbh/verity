@@ -2,14 +2,21 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
 import httpx
 import pytest
 
-from tests.conftest import OWNER_EMAIL, OWNER_PASSWORD, make_settings
-from tests.integration.chat_support import ScriptedProvider, parse_sse_body, with_scripted_llm
+from tests.conftest import OWNER_EMAIL, OWNER_PASSWORD
+from tests.integration.chat_support import (
+    ScriptedProvider,
+    Turn,
+    parse_sse_body,
+    with_scripted_llm,
+    worker_settings,
+)
 from verity.app.main import create_app
 from verity.container import Container
 from verity.llm import ModelConfigurationError, TextPart
@@ -54,15 +61,18 @@ class Api:
 
 
 @pytest.fixture
-async def api(fresh_url: str) -> AsyncIterator[Api]:
+async def api(fresh_url: str, tmp_path: Path) -> AsyncIterator[Api]:
     provider = ScriptedProvider()
-    container = with_scripted_llm(Container.build(make_settings(fresh_url)), provider)
+    container = with_scripted_llm(Container.build(worker_settings(fresh_url, tmp_path)), provider)
     await container.identity.create_owner(
         email=OWNER_EMAIL, password=OWNER_PASSWORD, display_name="Owner", timezone="Asia/Kolkata"
     )
     app = create_app(container=container)
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=transport, base_url="http://test") as client,
+    ):
         login = await client.post(
             "/v1/auth/login",
             json={
@@ -74,7 +84,6 @@ async def api(fresh_url: str) -> AsyncIterator[Api]:
         )
         client.headers["Authorization"] = f"Bearer {login.json()['token']}"
         yield Api(client, provider, container)
-    await container.aclose()
 
 
 async def test_chat_turn_streams_and_persists(api: Api) -> None:
@@ -132,8 +141,7 @@ async def test_resume_after_last_event_id(api: Api) -> None:
 
 
 async def test_cancel_keeps_partial_answer(api: Api) -> None:
-    api.provider.chunks = ["Partial ", "answer"]
-    api.provider.hang_after_chunks = True
+    api.provider.turns = [Turn(chunks=["Partial ", "answer"], hang=True)]
     conversation_id = await api.new_conversation()
     sent = await api.send(conversation_id, "long question")
     run_id = sent["run"]["id"]
@@ -158,7 +166,7 @@ async def test_cancel_keeps_partial_answer(api: Api) -> None:
 
 
 async def test_model_failure_fails_the_run(api: Api) -> None:
-    api.provider.error = ModelConfigurationError("No Anthropic API key stored.")
+    api.provider.turns = [Turn(error=ModelConfigurationError("No Anthropic API key stored."))]
     conversation_id = await api.new_conversation()
     sent = await api.send(conversation_id, "hello")
     events = await api.events(sent["run"]["id"])
@@ -216,18 +224,3 @@ async def test_validation_and_access(api: Api) -> None:
     assert conversation_id not in [c["id"] for c in listed]
     assert (await api.call("DELETE", f"/v1/conversations/{conversation_id}")).status_code == 204
     assert (await api.call("GET", f"/v1/conversations/{conversation_id}")).status_code == 404
-
-
-async def test_interrupted_runs_are_failed_on_startup(api: Api) -> None:
-    conversation_id = await api.new_conversation()
-    owner = await api.container.identity.owner()
-    assert owner is not None
-    async with api.container.db.transaction() as session:  # a run a crashed process left
-        row = api.container.runs.create(
-            session, user_id=owner.id, trigger_kind="chat", conversation_id=UUID(conversation_id)
-        )
-        row.status = "running"
-    assert await api.container.runs.recover_interrupted() == 1
-    events = await api.events(str(row.id))
-    assert events[-1][1] == "run.failed"
-    assert events[-1][2]["error"]["code"] == "interrupted"

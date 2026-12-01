@@ -3,8 +3,9 @@
 import asyncio
 import contextlib
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from uuid import UUID
 
 import uvicorn
 from fastapi import FastAPI
@@ -15,6 +16,8 @@ from verity.api.middleware import RequestContextMiddleware
 from verity.api.problems import install_problem_handlers
 from verity.config import Environment, Settings, load_settings
 from verity.container import Container
+from verity.db import listen
+from verity.execution import EVENTS_CHANNEL
 from verity.kernel.errors import ConfigurationError
 from verity.observability import configure_logging, get_logger
 
@@ -30,23 +33,24 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         log.info("app.started", version=__version__, environment=settings.environment.value)
-        try:
-            await container.runs.recover_interrupted()
-        except Exception:  # database down at boot: readiness reports it; don't crash
-            log.exception("runs.recovery_failed")
         stop = asyncio.Event()
-        relay_task = (
-            asyncio.create_task(container.relay.run(stop, settings.events.relay_interval_s))
-            if settings.events.relay_enabled
-            else None
-        )
+        tasks = [
+            # Run events written by workers in other processes wake SSE readers here.
+            asyncio.create_task(listen(container.db, {EVENTS_CHANNEL: _wake(container)}, stop))
+        ]
+        if settings.events.relay_enabled:
+            tasks.append(
+                asyncio.create_task(container.relay.run(stop, settings.events.relay_interval_s))
+            )
+        if settings.execution.embedded_worker:
+            tasks.append(asyncio.create_task(container.worker().run(stop)))
         try:
             yield
         finally:
             stop.set()
-            if relay_task is not None:
+            for task in tasks:
                 with contextlib.suppress(asyncio.CancelledError):
-                    await relay_task
+                    await task
             await container.aclose()
             log.info("app.stopped")
 
@@ -66,6 +70,14 @@ def create_app(settings: Settings | None = None, *, container: Container | None 
     app.add_middleware(RequestContextMiddleware)
     container.telemetry.instrument(app, container.db.engine)
     return app
+
+
+def _wake(container: Container) -> Callable[[str], None]:
+    def wake(payload: str) -> None:
+        with contextlib.suppress(ValueError):
+            container.runs.hub.notify(UUID(payload))
+
+    return wake
 
 
 def run() -> None:

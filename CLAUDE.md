@@ -34,9 +34,12 @@ silently — propose an ADR (`docs/adr/0000-template.md`).
 
 ## Current state
 
-M1–M4 done (foundation; identity/vault/audit/events; model gateway; conversations,
-SSE chat runs, `verity` CLI) — see `docs/roadmap.md`. Runs execute in the API process
-until M5. `verity_cli` is an HTTP client and must not import `verity`.
+M1–M5 done (foundation; identity/vault/audit/events; model gateway; conversations,
+SSE chat, `verity` CLI; worker, tools, policy/approvals) — see `docs/roadmap.md`.
+Runs execute in `verity-worker` (or `execution.embedded_worker` in dev/tests); the runs
+table is the queue (ADR-0022). Tools run only via `ToolExecutor.invoke`; every tool has a
+risk class, and non-idempotent tools set `idempotent = False`.
+`verity_cli` is an HTTP client and must not import `verity`.
 Model calls go only through `container.llm` (`ModelGateway`); provider SDKs only in
 `verity.llm.providers` / `verity.llm.embeddings` (import contract).
 Auth: every `/v1` route needs a device token except `/v1/auth/login` (`verity.api.v1.PUBLIC_PATHS`).

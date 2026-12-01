@@ -1,4 +1,4 @@
-# One image for every Verity process; the command selects api / migrate (worker in M5).
+# One image for every Verity process; the command selects api / worker / migrate.
 
 FROM python:3.12-slim-bookworm AS build
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv

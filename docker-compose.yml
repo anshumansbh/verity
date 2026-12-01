@@ -70,6 +70,20 @@ services:
     volumes: [models:/var/lib/verity/models]  # local embedding model, downloaded on first use
     networks: [internal]
 
+  worker:
+    image: verity:local
+    command: ["verity-worker"]
+    restart: unless-stopped
+    stop_grace_period: 30s  # in-flight runs are re-queued on SIGTERM
+    environment: *verity-env
+    secrets: *verity-secrets
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      disable: true  # no HTTP port; liveness = process up (restart policy)
+    volumes: [models:/var/lib/verity/models]
+    networks: [internal]
+
   caddy:
     image: caddy:2.8-alpine
     profiles: [proxy]

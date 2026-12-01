@@ -163,7 +163,13 @@ CREATE INDEX ON messages (conversation_id, id);
 -- Planned later: conversation summaries; blobs (attachments, audio).
 ```
 
-### M5 — Execution, tools, permissions
+### M5 — Execution, tools, permissions (implemented: migration 0005, simplified — see milestones/m5)
+
+As built: `runs` gained `tainted`, `lease_owner`, `lease_expires_at`, `attempts`,
+`active_s` and status `suspended`; `steps(id, run_id, key, kind, status, data)` unique on
+(run_id, key); `tool_invocations` keyed by `idempotency_key` without `step_id`;
+`policy_rules` with `description`; `approval_requests` with `tool_name`, `risk` and a
+boolean `remember`. The original design follows for reference.
 
 ```sql
 CREATE TABLE runs (

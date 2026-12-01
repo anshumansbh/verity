@@ -95,6 +95,13 @@ run.cancelled      {}
 
 ### Approvals and permissions (M5)
 
+Implemented in M5: `GET /v1/tools`, `GET /v1/approvals?status=`, `POST
+/v1/approvals/{id}/decision {approve: bool, remember: bool}` (409 if no longer pending),
+`GET/POST /v1/policy/rules`, `DELETE /v1/policy/rules/{id}` (rule: `match {tool glob, risk[],
+trigger_kind, tainted}`, `effect`, `priority`, `description`, `expires_at`). New run SSE
+events: `tool.started`, `tool.completed`, `approval.requested`, `approval.decided`,
+`run.suspended`, `run.resumed`, `run.requeued`. The table below is the original design.
+
 | Method | Path | Description |
 |---|---|---|
 | GET | `/v1/approvals?status=pending` | Pending approvals. |

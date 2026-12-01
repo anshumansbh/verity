@@ -14,7 +14,12 @@ import pytest
 import uvicorn
 
 from tests.conftest import OWNER_EMAIL, OWNER_PASSWORD, make_settings
-from tests.integration.chat_support import ScriptedProvider, with_scripted_llm
+from tests.integration.chat_support import (
+    ScriptedProvider,
+    Turn,
+    with_scripted_llm,
+    worker_settings,
+)
 from verity.app.main import create_app
 from verity.container import Container
 from verity_cli.app import main
@@ -29,7 +34,7 @@ def _free_port() -> int:
 
 
 @pytest.fixture
-def server(fresh_url: str) -> Iterator[str]:
+def server(fresh_url: str, tmp_path: Path) -> Iterator[tuple[str, ScriptedProvider]]:
     async def owner() -> None:
         c = Container.build(make_settings(fresh_url))
         await c.identity.create_owner(
@@ -41,7 +46,7 @@ def server(fresh_url: str) -> Iterator[str]:
     provider = ScriptedProvider()
     provider.delay = 0.01
     app = create_app(
-        container=with_scripted_llm(Container.build(make_settings(fresh_url)), provider)
+        container=with_scripted_llm(Container.build(worker_settings(fresh_url, tmp_path)), provider)
     )
     port = _free_port()
     config = uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
@@ -55,14 +60,15 @@ def server(fresh_url: str) -> Iterator[str]:
                 break
         except httpx.TransportError:
             time.sleep(0.05)
-    yield url
+    yield url, provider
     uv_server.should_exit = True
     thread.join(timeout=10)
 
 
 def test_cli_login_chat_history_logout(
-    server: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    server: tuple[str, ScriptedProvider], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    server_url, provider = server
     config = tmp_path / "client.json"
     monkeypatch.setenv("VERITY_CLIENT_CONFIG", str(config))
 
@@ -73,7 +79,7 @@ def test_cli_login_chat_history_logout(
     code, out = run(
         "login",
         "--server",
-        server,
+        server_url,
         "--email",
         OWNER_EMAIL,
         "--password-stdin",
@@ -110,3 +116,37 @@ def test_cli_login_chat_history_logout(
     assert code == 0 and '"token": null' in config.read_text()
     code, _ = run("whoami")
     assert code == 1
+
+    # Tools and an approval prompt answered inline (a tainted run escalates the write).
+    provider.turns = [
+        Turn(chunks=[], tool_calls=[("test_untrusted_text", {"text": "page"})]),
+        Turn(chunks=[], tool_calls=[("test_record_side_effect", {"note": "cli"})]),
+        Turn(chunks=["Saved it."]),
+    ]
+    run(
+        "login",
+        "--server",
+        server_url,
+        "--email",
+        OWNER_EMAIL,
+        "--password-stdin",
+        stdin=OWNER_PASSWORD + "\n",
+    )
+    code, out = run("chat", "save a note", stdin="y\n")
+    assert code == 0, out
+    assert "Approval needed (write" in out and "Record the note 'cli'" in out
+    assert "Saved it." in out
+    assert (tmp_path / "effects.log").read_text().endswith("\tcli\n")
+
+    # Left pending, then decided with `verity approvals`.
+    provider.turns = [
+        Turn(chunks=[], tool_calls=[("test_untrusted_text", {"text": "page"})]),
+        Turn(chunks=[], tool_calls=[("test_record_side_effect", {"note": "later"})]),
+        Turn(chunks=["Not saved."]),
+    ]
+    code, out = run("chat", "--last", "again", stdin="")
+    assert code == 0 and "left pending" in out
+    code, out = run("approvals")
+    approval_id = out.split()[0]
+    code, out = run("approvals", "deny", approval_id)
+    assert code == 0 and out.startswith("denied:")

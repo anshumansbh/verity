@@ -1,6 +1,6 @@
 # ADR-0010: Policy-based tool authorization with approvals and taint tracking
 
-- Status: Proposed
+- Status: Accepted (implemented in M5, 2026-12-01)
 - Date: 2026-12-01
 
 ## Context

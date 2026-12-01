@@ -28,6 +28,7 @@ dependencies = [
 [project.scripts]
 verity-api = "verity.app.main:run"
 verity-admin = "verity.admin.cli:run"
+verity-worker = "verity.app.worker:run"
 verity = "verity_cli.app:run"
 
 [dependency-groups]

@@ -8,7 +8,7 @@ from verity.conversations import ConversationService
 from verity.credentials import CredentialVault, Keyring
 from verity.db import Database, create_database
 from verity.events import EventBus, OutboxRelay
-from verity.execution import RunEventHub, RunService
+from verity.execution import RunEventHub, RunFunction, RunService, Worker
 from verity.identity import IdentityService
 from verity.kernel.errors import NotFoundError
 from verity.llm import (
@@ -23,6 +23,15 @@ from verity.llm.embeddings import FastEmbedEmbedder
 from verity.llm.providers.anthropic import AnthropicProvider
 from verity.observability.tracing import Telemetry, setup_telemetry
 from verity.orchestration import ChatOrchestrator
+from verity.permissions import PermissionService, PolicyEngine
+from verity.tools import (
+    Calculate,
+    TestRecordSideEffect,
+    TestUntrustedText,
+    TimeNow,
+    ToolExecutor,
+    ToolRegistry,
+)
 
 # Where the Anthropic API key lives in the credential vault.
 ANTHROPIC_KEY_REF = ("provider:anthropic", "api_key")
@@ -41,6 +50,8 @@ class Container:
     llm: ModelGateway
     conversations: ConversationService
     runs: RunService
+    permissions: PermissionService
+    tools: ToolExecutor
     chat: ChatOrchestrator
 
     @classmethod
@@ -90,6 +101,10 @@ class Container:
         )
         conversations = ConversationService(db)
         runs = RunService(db, RunEventHub())
+        permissions = PermissionService(db, runs, audit, settings.execution)
+        tools = ToolExecutor(
+            db, build_registry(settings), PolicyEngine(), permissions, audit, settings.tools
+        )
         return cls(
             settings=settings,
             db=db,
@@ -102,11 +117,47 @@ class Container:
             llm=gateway,
             conversations=conversations,
             runs=runs,
-            chat=ChatOrchestrator(db, conversations, runs, gateway, settings.chat, settings.agent),
+            permissions=permissions,
+            tools=tools,
+            chat=ChatOrchestrator(
+                db,
+                conversations,
+                runs,
+                gateway,
+                tools,
+                settings.chat,
+                settings.agent,
+                settings.execution,
+            ),
         )
 
+    def handlers(self) -> dict[str, RunFunction]:
+        """What the worker runs, per trigger kind."""
+        return {"chat": self.chat.run_turn}
+
+    def worker(self, *, worker_id: str | None = None) -> Worker:
+        return Worker(
+            self.runs,
+            self.handlers(),
+            self.settings.execution,
+            maintenance=self._maintenance,
+            worker_id=worker_id,
+        )
+
+    async def _maintenance(self) -> None:
+        await self.permissions.expire_due()
+
     async def aclose(self) -> None:
-        await self.runs.aclose()
         await self.llm.aclose()
         await self.db.dispose()
         self.telemetry.shutdown()
+
+
+def build_registry(settings: Settings) -> ToolRegistry:
+    registry = ToolRegistry()
+    registry.register(TimeNow())
+    registry.register(Calculate())
+    if settings.tools.enable_test_tools:
+        registry.register(TestRecordSideEffect(settings.tools.test_side_effect_path))
+        registry.register(TestUntrustedText())
+    return registry

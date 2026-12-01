@@ -259,6 +259,33 @@ class ChatSettings(_Section):
     sse_keepalive_s: float = Field(default=15.0, gt=0, le=120)
 
 
+class ExecutionSettings(_Section):
+    """Per-run budgets and worker behaviour (ADR-0006, ADR-0022)."""
+
+    max_model_calls: int = Field(default=10, ge=1, le=200)
+    max_tool_calls: int = Field(default=20, ge=0, le=500)
+    max_run_cost_usd: Decimal = Field(default=Decimal("0.25"), ge=0)
+    max_active_s: float = Field(default=600, gt=0, le=86_400, description="Excludes suspension")
+    model_retries: int = Field(default=2, ge=0, le=10)
+    retry_backoff_s: float = Field(default=5.0, ge=0, le=300)
+    worker_concurrency: int = Field(default=4, ge=1, le=64)
+    lease_s: float = Field(default=60.0, ge=5, le=3600)
+    poll_interval_s: float = Field(default=2.0, gt=0, le=60)
+    embedded_worker: bool = Field(
+        default=False, description="Run a worker inside the API process (dev/tests)"
+    )
+    approval_ttl_s: int = Field(default=86_400, ge=60, le=30 * 86_400)
+    grant_ttl_days: int = Field(default=30, ge=1, le=365)
+
+
+class ToolSettings(_Section):
+    enable_test_tools: bool = Field(
+        default=False, description="Register test-only tools (never in production)"
+    )
+    test_side_effect_path: Path = Path("data/test-side-effects.log")
+    default_timeout_s: float = Field(default=30.0, gt=0, le=600)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="VERITY_",
@@ -278,6 +305,8 @@ class Settings(BaseSettings):
     llm: LlmSettings = LlmSettings()
     agent: AgentSettings = AgentSettings()
     chat: ChatSettings = ChatSettings()
+    execution: ExecutionSettings = ExecutionSettings()
+    tools: ToolSettings = ToolSettings()
 
     @model_validator(mode="after")
     def _chat_profile_exists(self) -> "Settings":
@@ -285,6 +314,8 @@ class Settings(BaseSettings):
             raise ValueError(
                 f"chat.default_profile {self.chat.default_profile!r} is not an llm profile"
             )
+        if self.tools.enable_test_tools and self.environment == Environment.PRODUCTION:
+            raise ValueError("tools.enable_test_tools must be false in production")
         return self
 
     @classmethod

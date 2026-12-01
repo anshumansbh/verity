@@ -86,12 +86,14 @@ persisted, cancel works.
 Runs execute in the API process until M5. A real Claude answer and the VPS run are pending
 the owner's API key; there is no pairing step (ADR-0021: `verity login`).
 
-## M5 — Execution engine, tools, permissions
+## M5 — Execution engine, tools, permissions  ✅ completed 2026-12-01
 Runs/steps state machine, worker process, leases/heartbeats, retries, budgets,
 cancellation; tool registry + executor; policy engine, approvals, resume; taint
 tracking; a couple of built-in harmless tools (time, calculator) and a test-only
 side-effecting tool. **Exit:** approval suspend/resume survives a worker restart;
 duplicate execution prevented by idempotency key (tested by killing a worker mid-step).
+**Result:** done — see [milestones/m5-execution-tools-permissions.md](milestones/m5-execution-tools-permissions.md).
+The runs table is the queue (ADR-0022); worker kills are emulated in-process.
 
 ## M6 — Skill framework + Job Search (JS-1, JS-2)
 Platform: `verity.sdk` v0.1, manifest schema, loader via entry points, lifecycle,

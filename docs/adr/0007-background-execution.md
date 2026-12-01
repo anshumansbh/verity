@@ -1,6 +1,6 @@
 # ADR-0007: Background execution on a PostgreSQL queue (Procrastinate)
 
-- Status: Accepted (owner decision 2026-12-01)
+- Status: Accepted (owner decision 2026-12-01); amended by ADR-0022 (runs table is the queue)
 - Date: 2026-12-01
 - Deviation from master instructions: replaces **Celery**.
 
